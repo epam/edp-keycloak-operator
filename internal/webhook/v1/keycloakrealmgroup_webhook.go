@@ -13,15 +13,21 @@ import (
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
 	keycloakAlpha "github.com/epam/edp-keycloak-operator/api/v1alpha1"
+	"github.com/epam/edp-keycloak-operator/pkg/clusterref"
 )
 
 // keycloakrealmgrouplog is for logging in this package.
 var keycloakrealmgrouplog = logf.Log.WithName("keycloakrealmgroup-resource")
 
 // SetupKeycloakRealmGroupWebhookWithManager registers the webhook for KeycloakRealmGroup in the manager.
-func SetupKeycloakRealmGroupWebhookWithManager(mgr ctrl.Manager, k8sClient client.Client) error {
+// refs is required.
+func SetupKeycloakRealmGroupWebhookWithManager(mgr ctrl.Manager, k8sClient client.Client, refs *clusterref.Resolver) error {
+	if refs == nil {
+		return clusterref.ErrResolverRequired
+	}
+
 	return ctrl.NewWebhookManagedBy(mgr).For(&keycloakApi.KeycloakRealmGroup{}).
-		WithValidator(NewKeycloakRealmGroupCustomValidator(k8sClient)).
+		WithValidator(NewKeycloakRealmGroupCustomValidator(k8sClient, refs)).
 		Complete()
 }
 
@@ -30,11 +36,13 @@ func SetupKeycloakRealmGroupWebhookWithManager(mgr ctrl.Manager, k8sClient clien
 // KeycloakRealmGroupCustomValidator validates the KeycloakRealmGroup resource on create and update.
 type KeycloakRealmGroupCustomValidator struct {
 	k8sclient client.Client
+	refs      *clusterref.Resolver
 }
 
-func NewKeycloakRealmGroupCustomValidator(k8sClient client.Client) *KeycloakRealmGroupCustomValidator {
+func NewKeycloakRealmGroupCustomValidator(k8sClient client.Client, refs *clusterref.Resolver) *KeycloakRealmGroupCustomValidator {
 	return &KeycloakRealmGroupCustomValidator{
 		k8sclient: k8sClient,
+		refs:      refs,
 	}
 }
 
@@ -48,6 +56,11 @@ func (v *KeycloakRealmGroupCustomValidator) ValidateCreate(ctx context.Context, 
 	}
 
 	keycloakrealmgrouplog.Info("Validation for KeycloakRealmGroup upon creation", "name", group.GetName())
+
+	// The namespace check runs before the uniqueness check.
+	if err := checkClusterRealmRef(ctx, v.refs, group.Spec.RealmRef, group.Namespace); err != nil {
+		return nil, err
+	}
 
 	return nil, v.validateGroupUniqueness(ctx, group)
 }
@@ -67,6 +80,13 @@ func (v *KeycloakRealmGroupCustomValidator) ValidateUpdate(ctx context.Context, 
 	}
 
 	keycloakrealmgrouplog.Info("Validation for KeycloakRealmGroup upon update", "name", group.GetName())
+
+	// The namespace check runs only when spec.realmRef changes and the object is not being deleted.
+	if group.DeletionTimestamp.IsZero() && realmRefChanged(oldGroup.Spec.RealmRef, group.Spec.RealmRef) {
+		if err := checkClusterRealmRef(ctx, v.refs, group.Spec.RealmRef, group.Namespace); err != nil {
+			return nil, err
+		}
+	}
 
 	// Only re-validate when the update changes the group's identity. Identity-preserving
 	// updates (finalizer removal, labels, other spec fields) must not be blocked: otherwise

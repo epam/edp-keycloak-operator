@@ -13,6 +13,7 @@ import (
 
 	"github.com/epam/edp-keycloak-operator/api/common"
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
+	"github.com/epam/edp-keycloak-operator/pkg/clusterref"
 )
 
 var _ = Describe("KeycloakClient Webhook", func() {
@@ -483,13 +484,13 @@ var _ = Describe("KeycloakClient Webhook", func() {
 		roles := &[]keycloakApi.RealmRole{{Name: "app-admin", Composite: "administrator"}}
 
 		It("returns a warning from ValidateCreate when spec.realmRoles is set", func() {
-			warnings, err := (&KeycloakClientCustomValidator{}).ValidateCreate(context.Background(), clientWithRealmRoles(roles))
+			warnings, err := NewKeycloakClientCustomValidator(clusterref.New(k8sClient, webhookOperatorNamespace, clusterref.EnableClusterMode(true))).ValidateCreate(context.Background(), clientWithRealmRoles(roles))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(warnings).To(Equal(admission.Warnings{"spec.realmRoles is deprecated; use KeycloakRealmRole"}))
 		})
 
 		It("returns a warning from ValidateUpdate when spec.realmRoles is set on the new object", func() {
-			warnings, err := (&KeycloakClientCustomValidator{}).ValidateUpdate(
+			warnings, err := NewKeycloakClientCustomValidator(clusterref.New(k8sClient, webhookOperatorNamespace, clusterref.EnableClusterMode(true))).ValidateUpdate(
 				context.Background(), clientWithRealmRoles(nil), clientWithRealmRoles(roles))
 			Expect(err).NotTo(HaveOccurred())
 			Expect(warnings).To(HaveLen(1))
@@ -497,7 +498,7 @@ var _ = Describe("KeycloakClient Webhook", func() {
 
 		It("returns no warning when spec.realmRoles is absent or empty", func() {
 			for _, r := range []*[]keycloakApi.RealmRole{nil, {}} {
-				warnings, err := (&KeycloakClientCustomValidator{}).ValidateCreate(context.Background(), clientWithRealmRoles(r))
+				warnings, err := NewKeycloakClientCustomValidator(clusterref.New(k8sClient, webhookOperatorNamespace, clusterref.EnableClusterMode(true))).ValidateCreate(context.Background(), clientWithRealmRoles(r))
 				Expect(err).NotTo(HaveOccurred())
 				Expect(warnings).To(BeEmpty())
 			}

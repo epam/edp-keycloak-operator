@@ -11,16 +11,22 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
+	"github.com/epam/edp-keycloak-operator/pkg/clusterref"
 )
 
 // log is for logging in this package.
 var keycloakclientlog = logf.Log.WithName("keycloakclient-resource")
 
 // SetupKeycloakClientWebhookWithManager registers the webhook for KeycloakClient in the manager.
-func SetupKeycloakClientWebhookWithManager(mgr ctrl.Manager) error {
+// refs is required.
+func SetupKeycloakClientWebhookWithManager(mgr ctrl.Manager, refs *clusterref.Resolver) error {
+	if refs == nil {
+		return clusterref.ErrResolverRequired
+	}
+
 	return ctrl.NewWebhookManagedBy(mgr).For(&keycloakApi.KeycloakClient{}).
 		WithDefaulter(&KeycloakClientCustomDefaulter{}).
-		WithValidator(&KeycloakClientCustomValidator{}).
+		WithValidator(NewKeycloakClientCustomValidator(refs)).
 		Complete()
 }
 
@@ -143,14 +149,18 @@ func (r *KeycloakClientCustomDefaulter) migrateServiceAccountAttributes(keycloak
 	return false
 }
 
-// failurePolicy=ignore: this webhook only returns warnings. Switch to fail in the marker, the Helm chart
-// and the bundle CSV when it starts denying requests.
+// failurePolicy=ignore: an unreachable webhook admits the request; the controller enforces
+// spec.allowedNamespaces of the referenced cluster kind.
 // +kubebuilder:webhook:path=/validate-v1-edp-epam-com-v1-keycloakclient,mutating=false,failurePolicy=ignore,sideEffects=None,groups=v1.edp.epam.com,resources=keycloakclients,verbs=create;update,versions=v1,name=vkeycloakclient-v1.kb.io,admissionReviewVersions=v1
 
-// KeycloakClientCustomValidator returns admission warnings for KeycloakClient.
-//
-// Deprecated: removed together with KeycloakClientSpec.RealmRoles.
-type KeycloakClientCustomValidator struct{}
+// KeycloakClientCustomValidator validates KeycloakClient references and returns admission warnings.
+type KeycloakClientCustomValidator struct {
+	refs *clusterref.Resolver
+}
+
+func NewKeycloakClientCustomValidator(refs *clusterref.Resolver) *KeycloakClientCustomValidator {
+	return &KeycloakClientCustomValidator{refs: refs}
+}
 
 var _ webhook.CustomValidator = &KeycloakClientCustomValidator{}
 
@@ -166,20 +176,36 @@ func deprecatedRealmRolesWarning(keycloakClient *keycloakApi.KeycloakClient) adm
 }
 
 // ValidateCreate implements webhook.CustomValidator.
-func (v *KeycloakClientCustomValidator) ValidateCreate(_ context.Context, obj runtime.Object) (admission.Warnings, error) {
+func (v *KeycloakClientCustomValidator) ValidateCreate(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
 	keycloakClient, ok := obj.(*keycloakApi.KeycloakClient)
 	if !ok {
 		return nil, fmt.Errorf("expected a KeycloakClient object but got %T", obj)
+	}
+
+	if err := checkClusterRealmRef(ctx, v.refs, keycloakClient.Spec.RealmRef, keycloakClient.Namespace); err != nil {
+		return nil, err
 	}
 
 	return deprecatedRealmRolesWarning(keycloakClient), nil
 }
 
 // ValidateUpdate implements webhook.CustomValidator.
-func (v *KeycloakClientCustomValidator) ValidateUpdate(_ context.Context, _, newObj runtime.Object) (admission.Warnings, error) {
+// The namespace check runs only when spec.realmRef changes and the object is not being deleted.
+func (v *KeycloakClientCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
 	keycloakClient, ok := newObj.(*keycloakApi.KeycloakClient)
 	if !ok {
 		return nil, fmt.Errorf("expected a KeycloakClient object but got %T", newObj)
+	}
+
+	oldClient, ok := oldObj.(*keycloakApi.KeycloakClient)
+	if !ok {
+		return nil, fmt.Errorf("expected a KeycloakClient object but got %T", oldObj)
+	}
+
+	if keycloakClient.DeletionTimestamp.IsZero() && realmRefChanged(oldClient.Spec.RealmRef, keycloakClient.Spec.RealmRef) {
+		if err := checkClusterRealmRef(ctx, v.refs, keycloakClient.Spec.RealmRef, keycloakClient.Namespace); err != nil {
+			return nil, err
+		}
 	}
 
 	return deprecatedRealmRolesWarning(keycloakClient), nil
