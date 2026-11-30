@@ -17,6 +17,17 @@ type ClusterKeycloakRealmSpec struct {
 	// The master realm is never deleted from Keycloak; removing its custom resource only stops managing it.
 	RealmName string `json:"realmName"`
 
+	// AllowedNamespaces lists the namespaces whose resources may reference this ClusterKeycloakRealm in spec.realmRef.
+	// Unset: the operator namespace only. Empty: no namespace. ["*"]: every namespace.
+	// Other entries are exact namespace names; "*" is valid only as the sole entry.
+	// The allowedNamespaces of the ClusterKeycloak is not checked for these references.
+	// +optional
+	// +nullable
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=4096
+	// +kubebuilder:validation:XValidation:rule="!self.exists(e, e == '*') || size(self) == 1",message="\"*\" must be the only entry"
+	AllowedNamespaces *[]common.NamespaceName `json:"allowedNamespaces,omitempty"`
+
 	// FrontendURL Set the frontend URL for the realm.
 	// Use in combination with the default hostname provider to override the base URL for frontend requests for a specific realm.
 	// +optional
@@ -210,6 +221,11 @@ func (r *ClusterKeycloakRealm) GetKeycloakRef() common.KeycloakRef {
 		Kind: ClusterKeycloakKind,
 		Name: r.Spec.ClusterKeycloakRef,
 	}
+}
+
+// AllowsNamespace reports whether a resource in namespace may reference this ClusterKeycloakRealm.
+func (in *ClusterKeycloakRealm) AllowsNamespace(namespace, operatorNamespace string) bool {
+	return allowsNamespace(in.Spec.AllowedNamespaces, namespace, operatorNamespace)
 }
 
 func (in *ClusterKeycloakRealm) GetFailureCount() int64 {

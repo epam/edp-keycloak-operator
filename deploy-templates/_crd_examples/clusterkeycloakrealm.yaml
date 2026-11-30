@@ -5,6 +5,13 @@ metadata:
 spec:
   clusterKeycloakRef: clusterkeycloak-sample
   realmName: realm-sample1234
+  # Namespaces whose resources may reference this realm in spec.realmRef.
+  # Unset: the operator namespace only. Empty list: no namespace.
+  # ["*"]: every namespace, as in 1.36; it gives every namespace the admin login of the Keycloak behind this realm.
+  # "*" is valid only as the sole entry.
+  allowedNamespaces:
+    - team-a
+    - team-b
   authenticationFlows:
     browserFlow: browserFlow-sample
   login:

@@ -53,6 +53,28 @@ spec:
           spec:
             description: ClusterKeycloakRealmSpec defines the desired state of ClusterKeycloakRealm.
             properties:
+              allowedNamespaces:
+                description: |-
+                  AllowedNamespaces lists the namespaces whose resources may reference this ClusterKeycloakRealm in spec.realmRef.
+                  Unset: the operator namespace only. Empty: no namespace. ["*"]: every namespace.
+                  Other entries are exact namespace names; "*" is valid only as the sole entry.
+                  The allowedNamespaces of the ClusterKeycloak is not checked for these references.
+                items:
+                  description: |-
+                    NamespaceName is a Kubernetes namespace name, or "*" in an allowedNamespaces list.
+                    The rule uses the CEL format library: Kubernetes 1.32 or later.
+                  maxLength: 63
+                  type: string
+                  x-kubernetes-validations:
+                  - message: must be "*" or a namespace name
+                    rule: self == '*' || !format.dns1123Label().validate(self).hasValue()
+                maxItems: 4096
+                nullable: true
+                type: array
+                x-kubernetes-list-type: set
+                x-kubernetes-validations:
+                - message: '"*" must be the only entry'
+                  rule: '!self.exists(e, e == ''*'') || size(self) == 1'
               authenticationFlows:
                 description: AuthenticationFlow is the configuration for authentication
                   flows in the realm.
