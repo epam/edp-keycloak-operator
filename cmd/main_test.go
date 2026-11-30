@@ -24,6 +24,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/cluster"
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
+	keycloakAlpha "github.com/epam/edp-keycloak-operator/api/v1alpha1"
 )
 
 // makeDestinationGuard is the only place the operator's security policy is read from the
@@ -112,7 +113,12 @@ func TestManagerClientOptions(t *testing.T) {
 	opts := managerClientOptions()
 
 	require.NotNil(t, opts.Cache)
-	assert.ElementsMatch(t, []client.Object{&corev1.Secret{}, &corev1.ConfigMap{}}, opts.Cache.DisableFor)
+	assert.ElementsMatch(t, []client.Object{
+		&corev1.Secret{},
+		&corev1.ConfigMap{},
+		&keycloakAlpha.ClusterKeycloak{},
+		&keycloakAlpha.ClusterKeycloakRealm{},
+	}, opts.Cache.DisableFor)
 }
 
 var errCacheCalled = errors.New("cache called")
@@ -193,6 +199,7 @@ func newRoutingTestScheme(t *testing.T) *runtime.Scheme {
 	scheme := runtime.NewScheme()
 	require.NoError(t, corev1.AddToScheme(scheme))
 	require.NoError(t, keycloakApi.AddToScheme(scheme))
+	require.NoError(t, keycloakAlpha.AddToScheme(scheme))
 
 	return scheme
 }
@@ -222,6 +229,18 @@ func newRoutingTestServer(t *testing.T, rec *requestRecorder) *httptest.Server {
 				ObjectMeta: metav1.ObjectMeta{Name: "c1", Namespace: "ns"},
 				Data:       map[string]string{"ca.crt": "from-server"},
 			})
+		case r.Method == http.MethodGet && r.URL.Path == "/apis/v1.edp.epam.com/v1alpha1/clusterkeycloakrealms/cr1":
+			writeJSON(w, http.StatusOK, &keycloakAlpha.ClusterKeycloakRealm{
+				TypeMeta:   metav1.TypeMeta{Kind: "ClusterKeycloakRealm", APIVersion: "v1.edp.epam.com/v1alpha1"},
+				ObjectMeta: metav1.ObjectMeta{Name: "cr1"},
+				Spec:       keycloakAlpha.ClusterKeycloakRealmSpec{RealmName: "from-server"},
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/apis/v1.edp.epam.com/v1alpha1/clusterkeycloaks/ck1":
+			writeJSON(w, http.StatusOK, &keycloakAlpha.ClusterKeycloak{
+				TypeMeta:   metav1.TypeMeta{Kind: "ClusterKeycloak", APIVersion: "v1.edp.epam.com/v1alpha1"},
+				ObjectMeta: metav1.ObjectMeta{Name: "ck1"},
+				Spec:       keycloakAlpha.ClusterKeycloakSpec{Url: "from-server"},
+			})
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/namespaces/ns/secrets/missing":
 			writeJSON(w, http.StatusNotFound, &metav1.Status{
 				TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"},
@@ -240,7 +259,8 @@ func newRoutingTestServer(t *testing.T, rec *requestRecorder) *httptest.Server {
 	return srv
 }
 
-// Secret and ConfigMap reads go to the API server; CR reads go to the cache.
+// Secret, ConfigMap, ClusterKeycloak and ClusterKeycloakRealm reads go to the API server;
+// other CR reads go to the cache.
 func TestManagerClientReadRouting(t *testing.T) {
 	scheme := newRoutingTestScheme(t)
 	rec := &requestRecorder{}
@@ -257,6 +277,8 @@ func TestManagerClientReadRouting(t *testing.T) {
 				mapper.Add(corev1.SchemeGroupVersion.WithKind("Secret"), meta.RESTScopeNamespace)
 				mapper.Add(corev1.SchemeGroupVersion.WithKind("ConfigMap"), meta.RESTScopeNamespace)
 				mapper.Add(keycloakApi.GroupVersion.WithKind("KeycloakRealm"), meta.RESTScopeNamespace)
+				mapper.Add(keycloakAlpha.GroupVersion.WithKind("ClusterKeycloak"), meta.RESTScopeRoot)
+				mapper.Add(keycloakAlpha.GroupVersion.WithKind("ClusterKeycloakRealm"), meta.RESTScopeRoot)
 
 				return mapper, nil
 			}
@@ -307,6 +329,34 @@ func TestManagerClientReadRouting(t *testing.T) {
 
 		reqs := rec.take()
 		assert.Equal(t, []recordedRequest{{method: http.MethodGet, path: "/api/v1/namespaces/ns/secrets/missing"}}, reqs)
+	})
+
+	t.Run("clusterkeycloakrealm", func(t *testing.T) {
+		rec.take()
+		fc.take()
+
+		got := &keycloakAlpha.ClusterKeycloakRealm{}
+		require.NoError(t, c.Get(ctx, client.ObjectKey{Name: "cr1"}, got))
+		assert.Equal(t, "from-server", got.Spec.RealmName)
+		assert.Empty(t, fc.take())
+
+		const path = "/apis/v1.edp.epam.com/v1alpha1/clusterkeycloakrealms/cr1"
+
+		assert.Equal(t, []recordedRequest{{method: http.MethodGet, path: path}}, rec.take())
+	})
+
+	t.Run("clusterkeycloak", func(t *testing.T) {
+		rec.take()
+		fc.take()
+
+		got := &keycloakAlpha.ClusterKeycloak{}
+		require.NoError(t, c.Get(ctx, client.ObjectKey{Name: "ck1"}, got))
+		assert.Equal(t, "from-server", got.Spec.Url)
+		assert.Empty(t, fc.take())
+
+		const path = "/apis/v1.edp.epam.com/v1alpha1/clusterkeycloaks/ck1"
+
+		assert.Equal(t, []recordedRequest{{method: http.MethodGet, path: path}}, rec.take())
 	})
 
 	t.Run("custom resource stays cached", func(t *testing.T) {

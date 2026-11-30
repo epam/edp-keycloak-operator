@@ -223,6 +223,8 @@ func main() {
 		os.Exit(1)
 	}
 
+	clusterMode := ns == ""
+
 	cfg := ctrl.GetConfigOrDie()
 
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
@@ -276,6 +278,7 @@ func main() {
 		operatorNamespace,
 		destinationGuard,
 		helper.EnableOwnerRef(enableOwnerRef()),
+		helper.EnableClusterMode(clusterMode),
 	)
 	if err != nil {
 		setupLog.Error(err, "unable to configure controller helper")
@@ -353,7 +356,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if ns == "" {
+	if clusterMode {
 		if err = clusterkeycloak.NewReconcile(mgr.GetClient(), mgr.GetScheme(), h).
 			SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "unable to create clusterkeycloak controller")
@@ -440,12 +443,18 @@ func main() {
 	}
 }
 
-// managerClientOptions sets the manager client to read Secrets and ConfigMaps from the API server.
+// managerClientOptions sets the manager client to read Secrets, ConfigMaps, ClusterKeycloaks and
+// ClusterKeycloakRealms from the API server, so each spec.allowedNamespaces check sees the current list.
 // Requires get on them; list and watch are not used.
 func managerClientOptions() client.Options {
 	return client.Options{
 		Cache: &client.CacheOptions{
-			DisableFor: []client.Object{&corev1.Secret{}, &corev1.ConfigMap{}},
+			DisableFor: []client.Object{
+				&corev1.Secret{},
+				&corev1.ConfigMap{},
+				&keycloakApi1alpha1.ClusterKeycloak{},
+				&keycloakApi1alpha1.ClusterKeycloakRealm{},
+			},
 		},
 	}
 }

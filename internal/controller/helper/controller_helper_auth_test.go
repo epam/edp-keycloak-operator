@@ -639,6 +639,7 @@ func TestHelper_CreateKeycloakClientFromRealm(t *testing.T) {
 				guard:             destination.AllowAll(),
 				client:            k8sClient,
 				operatorNamespace: defaultNamespace,
+				clusterMode:       true,
 			}
 
 			ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
@@ -815,6 +816,7 @@ func TestHelper_CreateKeycloakClientFromClusterRealm(t *testing.T) {
 				guard:             destination.AllowAll(),
 				client:            k8sClient,
 				operatorNamespace: defaultNamespace,
+				clusterMode:       true,
 			}
 
 			ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
@@ -1289,6 +1291,7 @@ func TestHelper_CreateKeycloakClientFromClusterKeycloak(t *testing.T) {
 				guard:             destination.AllowAll(),
 				client:            k8sClient,
 				operatorNamespace: defaultNamespace,
+				clusterMode:       true,
 			}
 
 			ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
@@ -1555,6 +1558,7 @@ func TestHelper_createKeycloakClientFromAuthData_withServiceAccount(t *testing.T
 				guard:             destination.AllowAll(),
 				client:            k8sClient,
 				operatorNamespace: defaultNamespace,
+				clusterMode:       true,
 			}
 
 			client, err := helper.createKeycloakClientFromAuthData(context.Background(), tt.authData)
@@ -1738,7 +1742,7 @@ func TestHelper_CreateKeycloakClientFromRealmRef(t *testing.T) {
 			objects: []client.Object{},
 			wantErr: func(t require.TestingT, err error, i ...any) {
 				require.Error(t, err)
-				require.Contains(t, err.Error(), "unable to get cluster realm")
+				require.Contains(t, err.Error(), `unable to get ClusterKeycloakRealm "non-existent-cluster-realm"`)
 			},
 			checkFunc: func(t *testing.T, client *keycloakClient.KeycloakClient) {
 				require.Nil(t, client)
@@ -1780,6 +1784,7 @@ func TestHelper_CreateKeycloakClientFromRealmRef(t *testing.T) {
 				guard:             destination.AllowAll(),
 				client:            k8sClient,
 				operatorNamespace: defaultNamespace,
+				clusterMode:       true,
 			}
 
 			ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
@@ -1796,7 +1801,7 @@ func TestHelper_CreateKeycloakClientFromRealmRef(t *testing.T) {
 	}
 }
 
-// The realm name comes from the object that built the client, not from a second read of the referent.
+// The returned realm name is the one of the object that built the client.
 func TestHelper_CreateKeycloakClientFromRealmRef_RealmNameFromAuthorizedObject(t *testing.T) {
 	s := runtime.NewScheme()
 	require.NoError(t, keycloakApi.AddToScheme(s))
@@ -1900,6 +1905,7 @@ func TestHelper_CreateKeycloakClientFromRealmRef_RealmNameFromAuthorizedObject(t
 				guard:             destination.AllowAll(),
 				client:            k8sClient,
 				operatorNamespace: defaultNamespace,
+				clusterMode:       true,
 			}
 
 			object := &keycloakApi.KeycloakRealmGroup{
@@ -2132,6 +2138,7 @@ func TestHelper_getKeycloakAuthDataFromRealmRef(t *testing.T) {
 				guard:             destination.AllowAll(),
 				client:            k8sClient,
 				operatorNamespace: defaultNamespace,
+				clusterMode:       true,
 			}
 
 			ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
@@ -2212,7 +2219,7 @@ func TestHelper_getKeycloakAuthDataFromRealm_withClusterKeycloakKind(t *testing.
 			objects: []client.Object{},
 			wantErr: func(t require.TestingT, err error, i ...any) {
 				require.Error(t, err)
-				require.Contains(t, err.Error(), "unable to get cluster keycloak")
+				require.Contains(t, err.Error(), `unable to get ClusterKeycloak "non-existent-cluster-keycloak"`)
 			},
 			checkFunc: func(t *testing.T, authData *KeycloakAuthData) {
 				require.Nil(t, authData)
@@ -2255,6 +2262,7 @@ func TestHelper_getKeycloakAuthDataFromRealm_withClusterKeycloakKind(t *testing.
 				guard:             destination.AllowAll(),
 				client:            k8sClient,
 				operatorNamespace: defaultNamespace,
+				clusterMode:       true,
 			}
 
 			ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
