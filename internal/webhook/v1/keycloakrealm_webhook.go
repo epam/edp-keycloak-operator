@@ -11,6 +11,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
+	"github.com/epam/edp-keycloak-operator/pkg/clusterref"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -18,9 +19,14 @@ import (
 var keycloakrealmlog = logf.Log.WithName("keycloakrealm-resource")
 
 // SetupKeycloakRealmWebhookWithManager registers the webhook for KeycloakRealm in the manager.
-func SetupKeycloakRealmWebhookWithManager(mgr ctrl.Manager, k8sClient client.Client) error {
+// refs is required.
+func SetupKeycloakRealmWebhookWithManager(mgr ctrl.Manager, k8sClient client.Client, refs *clusterref.Resolver) error {
+	if refs == nil {
+		return clusterref.ErrResolverRequired
+	}
+
 	return ctrl.NewWebhookManagedBy(mgr).For(&keycloakApi.KeycloakRealm{}).
-		WithValidator(NewKeycloakRealmCustomValidator(k8sClient)).
+		WithValidator(NewKeycloakRealmCustomValidator(k8sClient, refs)).
 		Complete()
 }
 
@@ -30,11 +36,13 @@ func SetupKeycloakRealmWebhookWithManager(mgr ctrl.Manager, k8sClient client.Cli
 // when it is created, updated, or deleted.
 type KeycloakRealmCustomValidator struct {
 	k8sclient client.Client
+	refs      *clusterref.Resolver
 }
 
-func NewKeycloakRealmCustomValidator(k8sclient client.Client) *KeycloakRealmCustomValidator {
+func NewKeycloakRealmCustomValidator(k8sclient client.Client, refs *clusterref.Resolver) *KeycloakRealmCustomValidator {
 	return &KeycloakRealmCustomValidator{
 		k8sclient: k8sclient,
+		refs:      refs,
 	}
 }
 
@@ -85,6 +93,11 @@ func (v *KeycloakRealmCustomValidator) ValidateCreate(ctx context.Context, obj r
 	}
 
 	keycloakrealmlog.Info("Validation for KeycloakRealm upon creation", "name", keycloakrealm.GetName())
+
+	// The namespace check runs before the uniqueness check.
+	if err := checkClusterKeycloakRef(ctx, v.refs, keycloakrealm.Spec.KeycloakRef, keycloakrealm.Namespace); err != nil {
+		return nil, err
+	}
 
 	// Check that the combination of RealmName and the resolved Keycloak instance is
 	// unique across KeycloakRealm resources. Uniqueness must be enforced per target
@@ -146,10 +159,22 @@ func sameKeycloakInstance(a, b *keycloakApi.KeycloakRealm) bool {
 }
 
 // ValidateUpdate implements webhook.CustomValidator so a webhook will be registered for the type KeycloakRealm.
-func (v *KeycloakRealmCustomValidator) ValidateUpdate(_ context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
+// The namespace check runs only when spec.keycloakRef changes and the object is not being deleted.
+func (v *KeycloakRealmCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
 	keycloakrealm, ok := newObj.(*keycloakApi.KeycloakRealm)
 	if !ok {
 		return nil, fmt.Errorf("expected a KeycloakRealm object but got %T", newObj)
+	}
+
+	oldRealm, ok := oldObj.(*keycloakApi.KeycloakRealm)
+	if !ok {
+		return nil, fmt.Errorf("expected a KeycloakRealm object but got %T", oldObj)
+	}
+
+	if keycloakrealm.DeletionTimestamp.IsZero() && keycloakRefChanged(oldRealm.Spec.KeycloakRef, keycloakrealm.Spec.KeycloakRef) {
+		if err := checkClusterKeycloakRef(ctx, v.refs, keycloakrealm.Spec.KeycloakRef, keycloakrealm.Namespace); err != nil {
+			return nil, err
+		}
 	}
 
 	return realmWarnings(keycloakrealm), nil

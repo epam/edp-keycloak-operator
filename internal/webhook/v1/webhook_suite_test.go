@@ -25,9 +25,14 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
+	keycloakAlpha "github.com/epam/edp-keycloak-operator/api/v1alpha1"
+	"github.com/epam/edp-keycloak-operator/pkg/clusterref"
 	"github.com/epam/edp-keycloak-operator/pkg/testutils"
 	// +kubebuilder:scaffold:imports
 )
+
+// webhookOperatorNamespace is the operator namespace of the resolver the suite wires into the webhooks.
+const webhookOperatorNamespace = "operator-ns"
 
 var (
 	ctx       context.Context
@@ -50,6 +55,9 @@ var _ = BeforeSuite(func() {
 
 	var err error
 	err = keycloakApi.AddToScheme(scheme.Scheme)
+	Expect(err).NotTo(HaveOccurred())
+
+	err = keycloakAlpha.AddToScheme(scheme.Scheme)
 	Expect(err).NotTo(HaveOccurred())
 
 	// +kubebuilder:scaffold:scheme
@@ -86,13 +94,15 @@ var _ = BeforeSuite(func() {
 	})
 	Expect(err).NotTo(HaveOccurred())
 
-	err = SetupKeycloakRealmWebhookWithManager(mgr, k8sClient)
+	refs := clusterref.New(k8sClient, webhookOperatorNamespace, clusterref.EnableClusterMode(true))
+
+	err = SetupKeycloakRealmWebhookWithManager(mgr, k8sClient, refs)
 	Expect(err).NotTo(HaveOccurred())
 
-	err = SetupKeycloakClientWebhookWithManager(mgr)
+	err = SetupKeycloakClientWebhookWithManager(mgr, refs)
 	Expect(err).NotTo(HaveOccurred())
 
-	err = SetupKeycloakRealmGroupWebhookWithManager(mgr, k8sClient)
+	err = SetupKeycloakRealmGroupWebhookWithManager(mgr, k8sClient, refs)
 	Expect(err).NotTo(HaveOccurred())
 
 	// +kubebuilder:scaffold:webhook

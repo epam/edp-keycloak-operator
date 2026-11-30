@@ -5,14 +5,78 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/epam/edp-keycloak-operator/api/common"
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
 	keycloakAlpha "github.com/epam/edp-keycloak-operator/api/v1alpha1"
+	"github.com/epam/edp-keycloak-operator/pkg/clusterref"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
+
+func newFakeBackedRealmValidator() *KeycloakRealmCustomValidator {
+	c := fake.NewClientBuilder().Build()
+
+	return NewKeycloakRealmCustomValidator(c, clusterref.New(c, webhookOperatorNamespace, clusterref.EnableClusterMode(true)))
+}
+
+// Namespaced mode: the resolver serves no cluster kind. The cluster reference check is skipped; uniqueness stays.
+var _ = Describe("KeycloakRealm Webhook in namespaced mode", func() {
+	const (
+		clusterKeycloak = "namespaced-mode-keycloak"
+		realmName       = "namespaced-mode-realm"
+	)
+
+	newRealm := func(namespace, name string) *keycloakApi.KeycloakRealm {
+		return &keycloakApi.KeycloakRealm{
+			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: namespace},
+			Spec: keycloakApi.KeycloakRealmSpec{
+				RealmName:   realmName,
+				KeycloakRef: common.KeycloakRef{Kind: keycloakAlpha.ClusterKeycloakKind, Name: clusterKeycloak},
+			},
+		}
+	}
+
+	newValidators := func(objects ...client.Object) (modeOff, modeOn *KeycloakRealmCustomValidator) {
+		c := fake.NewClientBuilder().WithScheme(scheme.Scheme).WithObjects(objects...).Build()
+
+		return NewKeycloakRealmCustomValidator(c, clusterref.New(c, webhookOperatorNamespace)),
+			NewKeycloakRealmCustomValidator(c, clusterref.New(c, webhookOperatorNamespace, clusterref.EnableClusterMode(true)))
+	}
+
+	clusterObject := func() *keycloakAlpha.ClusterKeycloak {
+		return &keycloakAlpha.ClusterKeycloak{
+			ObjectMeta: metav1.ObjectMeta{Name: clusterKeycloak},
+			Spec: keycloakAlpha.ClusterKeycloakSpec{
+				Url:               "https://keycloak.example.com",
+				AllowedNamespaces: ptr.To([]common.NamespaceName{"other"}),
+			},
+		}
+	}
+
+	It("admits a reference to a ClusterKeycloak whose list excludes the namespace", func() {
+		modeOff, modeOn := newValidators(clusterObject())
+
+		_, err := modeOff.ValidateCreate(context.Background(), newRealm("ns1", "tenant"))
+		Expect(err).ShouldNot(HaveOccurred())
+
+		_, err = modeOn.ValidateCreate(context.Background(), newRealm("ns1", "tenant"))
+		Expect(err).Should(HaveOccurred(), "the fixture must be denied in cluster mode")
+		Expect(err.Error()).Should(ContainSubstring("namespace not allowed"))
+	})
+
+	It("still rejects a duplicate realm name", func() {
+		existing := newRealm("ns2", "first")
+		modeOff, _ := newValidators(clusterObject(), existing)
+
+		_, err := modeOff.ValidateCreate(context.Background(), newRealm("ns1", "second"))
+		Expect(err).Should(HaveOccurred())
+		Expect(err.Error()).Should(ContainSubstring(`realm name "` + realmName + `" is already used by KeycloakRealm ns2/first`))
+	})
+})
 
 var _ = Describe("KeycloakRealm Webhook", func() {
 	var objInNs1 *keycloakApi.KeycloakRealm
@@ -143,7 +207,7 @@ var _ = Describe("KeycloakRealm Webhook", func() {
 
 	Context("Internationalization duplicate fields (admission warning)", func() {
 		It("returns a warning from ValidateCreate when both themes and localization toggles are set", func() {
-			v := NewKeycloakRealmCustomValidator(fake.NewClientBuilder().Build())
+			v := newFakeBackedRealmValidator()
 			t := true
 			realm := &keycloakApi.KeycloakRealm{
 				Spec: keycloakApi.KeycloakRealmSpec{
@@ -163,7 +227,7 @@ var _ = Describe("KeycloakRealm Webhook", func() {
 		})
 
 		It("returns no warning when only localization internationalizationEnabled is set", func() {
-			v := NewKeycloakRealmCustomValidator(fake.NewClientBuilder().Build())
+			v := newFakeBackedRealmValidator()
 			t := true
 			realm := &keycloakApi.KeycloakRealm{
 				Spec: keycloakApi.KeycloakRealmSpec{
@@ -179,7 +243,7 @@ var _ = Describe("KeycloakRealm Webhook", func() {
 		})
 
 		It("returns a warning from ValidateUpdate when both toggles are set on the new object", func() {
-			v := NewKeycloakRealmCustomValidator(fake.NewClientBuilder().Build())
+			v := newFakeBackedRealmValidator()
 			t := true
 			oldRealm := &keycloakApi.KeycloakRealm{}
 			newRealm := &keycloakApi.KeycloakRealm{
@@ -210,7 +274,7 @@ var _ = Describe("KeycloakRealm Webhook", func() {
 		}
 
 		It("returns a warning from ValidateCreate when spec.users is set", func() {
-			v := NewKeycloakRealmCustomValidator(fake.NewClientBuilder().Build())
+			v := newFakeBackedRealmValidator()
 			warnings, err := v.ValidateCreate(context.Background(), realmWithUsers())
 			Expect(err).NotTo(HaveOccurred())
 			Expect(warnings).To(HaveLen(1))
@@ -219,7 +283,7 @@ var _ = Describe("KeycloakRealm Webhook", func() {
 		})
 
 		It("returns a warning from ValidateUpdate when spec.users is set on the new object", func() {
-			v := NewKeycloakRealmCustomValidator(fake.NewClientBuilder().Build())
+			v := newFakeBackedRealmValidator()
 			warnings, err := v.ValidateUpdate(context.Background(), &keycloakApi.KeycloakRealm{}, realmWithUsers())
 			Expect(err).NotTo(HaveOccurred())
 			Expect(warnings).To(HaveLen(1))
@@ -227,7 +291,7 @@ var _ = Describe("KeycloakRealm Webhook", func() {
 		})
 
 		It("returns both warnings when spec.users and duplicate internationalization toggles are set", func() {
-			v := NewKeycloakRealmCustomValidator(fake.NewClientBuilder().Build())
+			v := newFakeBackedRealmValidator()
 			t := true
 			realm := realmWithUsers()
 			realm.Spec.Themes = &keycloakApi.RealmThemes{

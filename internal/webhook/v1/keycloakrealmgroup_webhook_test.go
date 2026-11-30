@@ -5,12 +5,15 @@ import (
 	. "github.com/onsi/gomega"
 	k8sErrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/epam/edp-keycloak-operator/api/common"
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
 	keycloakAlpha "github.com/epam/edp-keycloak-operator/api/v1alpha1"
+	"github.com/epam/edp-keycloak-operator/pkg/clusterref"
 )
 
 func newRealmGroup(ns, name, groupName string, mutate ...func(*keycloakApi.KeycloakRealmGroup)) *keycloakApi.KeycloakRealmGroup {
@@ -215,7 +218,7 @@ var _ = Describe("KeycloakRealmGroup Webhook", func() {
 			Expect(k8sClient.Create(ctx, existing)).Should(Succeed())
 			defer cleanup(existing)
 
-			validator := NewKeycloakRealmGroupCustomValidator(k8sClient)
+			validator := NewKeycloakRealmGroupCustomValidator(k8sClient, clusterref.New(k8sClient, webhookOperatorNamespace, clusterref.EnableClusterMode(true)))
 
 			preexistingDuplicate := newRealmGroup("ns1", "group-legacy", "developers")
 			updated := preexistingDuplicate.DeepCopy()
@@ -230,6 +233,51 @@ var _ = Describe("KeycloakRealmGroup Webhook", func() {
 			_, err = validator.ValidateUpdate(ctx, preexistingDuplicate, renamed)
 			Expect(err).ShouldNot(HaveOccurred(), "renaming a duplicate into a free slot must be allowed")
 		})
+	})
+})
+
+// Namespaced mode: the resolver serves no cluster kind. The cluster reference check is skipped; uniqueness stays.
+var _ = Describe("KeycloakRealmGroup Webhook in namespaced mode", func() {
+	const clusterRealm = "namespaced-mode-realm"
+
+	newValidators := func() (modeOff, modeOn *KeycloakRealmGroupCustomValidator) {
+		realm := &keycloakAlpha.ClusterKeycloakRealm{
+			ObjectMeta: metav1.ObjectMeta{Name: clusterRealm},
+			Spec: keycloakAlpha.ClusterKeycloakRealmSpec{
+				AllowedNamespaces: ptr.To([]common.NamespaceName{"other"}),
+			},
+		}
+		c := fake.NewClientBuilder().WithScheme(scheme.Scheme).WithObjects(realm).Build()
+
+		return NewKeycloakRealmGroupCustomValidator(c, clusterref.New(c, webhookOperatorNamespace)),
+			NewKeycloakRealmGroupCustomValidator(c, clusterref.New(c, webhookOperatorNamespace, clusterref.EnableClusterMode(true)))
+	}
+
+	It("admits a create and a changed reference to a ClusterKeycloakRealm whose list excludes the namespace", func() {
+		modeOff, modeOn := newValidators()
+		group := newRealmGroup("ns1", "tenant-group", "developers", withClusterRealm(clusterRealm))
+
+		_, err := modeOff.ValidateCreate(ctx, group)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		previous := newRealmGroup("ns1", "tenant-group", "developers")
+		_, err = modeOff.ValidateUpdate(ctx, previous, group)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		_, err = modeOn.ValidateCreate(ctx, group)
+		Expect(err).Should(HaveOccurred(), "the fixture must be denied in cluster mode")
+		Expect(err.Error()).Should(ContainSubstring("namespace not allowed"))
+	})
+
+	It("still rejects a duplicate group name", func() {
+		existing := newRealmGroup("ns2", "first", "developers", withClusterRealm(clusterRealm))
+		realm := &keycloakAlpha.ClusterKeycloakRealm{ObjectMeta: metav1.ObjectMeta{Name: clusterRealm}}
+		c := fake.NewClientBuilder().WithScheme(scheme.Scheme).WithObjects(realm, existing).Build()
+		modeOff := NewKeycloakRealmGroupCustomValidator(c, clusterref.New(c, webhookOperatorNamespace))
+
+		_, err := modeOff.ValidateCreate(ctx, newRealmGroup("ns1", "second", "developers", withClusterRealm(clusterRealm)))
+		Expect(err).Should(HaveOccurred())
+		Expect(err.Error()).Should(ContainSubstring(`group name "developers" is already used by KeycloakRealmGroup ns2/first`))
 	})
 })
 
