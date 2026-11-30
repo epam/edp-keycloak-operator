@@ -14,6 +14,70 @@ Grant create and update on the kinds below only to principals that may already r
 namespace. When a GitOps tool applies these resources, every committer to its source repository is an
 author.
 
+## Cluster-scoped Keycloak and realms
+
+A ClusterKeycloak keeps admin credentials in the operator namespace. A resource that references a ClusterKeycloak or
+a ClusterKeycloakRealm makes the operator act in that Keycloak with those credentials. `spec.allowedNamespaces` on
+both kinds lists the namespaces whose resources may reference them.
+
+- Unset: the operator namespace (`OPERATOR_NAMESPACE`) only.
+- `[]`: no namespace.
+- `[a, b]`: exactly `a` and `b`. The list replaces the default; list the operator namespace too when it must keep
+  access.
+- `["*"]`: every namespace, as in 1.36. It gives every namespace the admin login of the object: any principal that
+  can create the referencing resources in any namespace acts in that Keycloak. `"*"` is valid only as the sole entry.
+  The API server rejects `["*", "a"]`, `"a*"` and `"*a"`.
+- Other entries are exact namespace names. The API server rejects an entry that is neither `"*"` nor a valid
+  namespace name.
+
+Which list governs a reference:
+
+| Reference | List checked | Namespace checked |
+|---|---|---|
+| KeycloakRealm `spec.keycloakRef` to a ClusterKeycloak | ClusterKeycloak | the KeycloakRealm namespace |
+| `spec.realmRef` to a ClusterKeycloakRealm (KeycloakClient, KeycloakRealmGroup, KeycloakRealmRole, KeycloakRealmRoleBatch, KeycloakRealmUser, KeycloakOrganization, KeycloakAuthFlow, KeycloakClientScope, KeycloakRealmComponent, KeycloakRealmIdentityProvider) | ClusterKeycloakRealm only | the resource namespace |
+| `spec.realmRef` to a KeycloakRealm that uses a ClusterKeycloak | ClusterKeycloak | the KeycloakRealm namespace, which is the resource namespace |
+| ClusterKeycloakRealm to its ClusterKeycloak | none | cluster-scoped, not checked |
+
+A namespaced install is an operator with `WATCH_NAMESPACE` set: Helm `clusterReconciliationEnabled: false`, the
+kustomize manifest, an OLM OwnNamespace or SingleNamespace install. It denies every reference to a ClusterKeycloak or
+ClusterKeycloakRealm, whatever its `spec.allowedNamespaces`; its webhooks do not check such references, and the
+controller reports the denial in `status.value`. With a cluster-wide and a namespaced operator on one cluster, a
+namespaced operator denies every cluster reference and reports `cluster reconciliation is disabled` in `status.value`,
+also for resources a cluster-wide operator serves.
+
+Enforcement:
+
+- The operator checks on every reconcile, before it reads credentials, sets an owner reference to a cluster object or
+  calls Keycloak. A denied resource gets `namespace not allowed: ...` in `status.value` and is retried; the retry
+  interval grows with each failure. An edit to the denied resource's spec, or an operator restart, triggers a reconcile
+  sooner; editing the cluster object does not. No Keycloak write happens for it.
+- With webhooks enabled, KeycloakRealm, KeycloakRealmGroup and KeycloakClient are also rejected at admission on
+  create, and on an update that changes the reference. A reference to a cluster object that does not exist yet is
+  admitted. The check in the operator does not depend on webhooks.
+- KeycloakRealmRoleBatch has no check of its own. It can report OK and create or update its KeycloakRealmRole
+  resources; each of them is checked and denied at its own reconcile.
+
+A list change:
+
+- The operator reads the cluster object from the API server at each check. The next check sees the new list.
+- A reconcile that already passed the check finishes its writes.
+- Resources are not re-queued on a list change. The check runs at the next reconcile of the resource: a spec change
+  or a retry. An operator restart is one way to trigger reconciliation and refresh `status.value`; it is not needed
+  for the new list to apply.
+
+Deleting a denied resource keeps its finalizer and does not call Keycloak. A cluster-wide operator: add the namespace to
+the list first; the next reconcile deletes the Keycloak object and releases the finalizer. A namespaced operator: the
+resource keeps its finalizer until the operator runs cluster-wide or the finalizer is removed by hand. Removing the
+finalizer by hand leaves the Keycloak object in place. Adding a namespace authorizes every resource in it: its other resources resume Keycloak writes at
+their next reconcile.
+
+`allowedNamespaces` does not replace RBAC. It decides which namespaces may use the cluster object, not who may create
+the referencing resources in them. Grant create and update on the namespaced kinds only to principals that may use
+every cluster object their namespace is listed on. With OLM, the roles generated for the owned CRDs aggregate write
+access on every namespaced kind into the `edit` and `admin` roles of the OperatorGroup target namespaces: list such a
+namespace only when all of its editors may act in that Keycloak.
+
 ## Kinds by Secret use
 
 | Use | Kinds | Where the value goes |
