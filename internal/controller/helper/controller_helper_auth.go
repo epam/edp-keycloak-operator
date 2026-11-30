@@ -14,6 +14,7 @@ import (
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
 	keycloakAlpha "github.com/epam/edp-keycloak-operator/api/v1alpha1"
 	keycloakClient "github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
+	"github.com/epam/edp-keycloak-operator/pkg/clusterref"
 	"github.com/epam/edp-keycloak-operator/pkg/secretref"
 )
 
@@ -246,13 +247,13 @@ func (h *Helper) getKeycloakAuthDataFromRealmRef(ctx context.Context, object Obj
 
 		return authData, realm.Spec.RealmName, nil
 	case keycloakAlpha.ClusterKeycloakRealmKind:
-		clusterRealm := &keycloakAlpha.ClusterKeycloakRealm{}
-		if err := h.client.Get(ctx, types.NamespacedName{Name: name}, clusterRealm); err != nil {
+		clusterRealm, err := h.clusterRefs().ClusterKeycloakRealm(ctx, name, object.GetNamespace())
+		if err != nil {
 			if k8sErrors.IsNotFound(err) && object.GetDeletionTimestamp() != nil {
 				return nil, "", ErrKeycloakRealmNotFound
 			}
 
-			return nil, "", fmt.Errorf("unable to get cluster realm: %w", err)
+			return nil, "", err
 		}
 
 		authData, err := h.getKeycloakAuthDataFromClusterRealm(ctx, clusterRealm)
@@ -283,9 +284,9 @@ func (h *Helper) getKeycloakAuthDataFromRealm(ctx context.Context, realm *keyclo
 
 		return MakeKeycloakAuthDataFromKeycloak(ctx, kc, h.client)
 	case keycloakAlpha.ClusterKeycloakKind:
-		kc := &keycloakAlpha.ClusterKeycloak{}
-		if err := h.client.Get(ctx, types.NamespacedName{Name: name}, kc); err != nil {
-			return nil, fmt.Errorf("unable to get cluster keycloak: %w", err)
+		kc, err := h.clusterRefs().ClusterKeycloak(ctx, name, realm.GetNamespace())
+		if err != nil {
+			return nil, err
 		}
 
 		if !kc.Status.Connected {
@@ -296,6 +297,11 @@ func (h *Helper) getKeycloakAuthDataFromRealm(ctx context.Context, realm *keyclo
 	default:
 		return nil, fmt.Errorf("unknown keycloak kind: %s", kind)
 	}
+}
+
+// clusterRefs reads cluster kinds for namespaced referrers and applies spec.allowedNamespaces.
+func (h *Helper) clusterRefs() *clusterref.Resolver {
+	return clusterref.New(h.client, h.operatorNamespace, clusterref.EnableClusterMode(h.clusterMode))
 }
 
 func (h *Helper) getKeycloakAuthDataFromClusterRealm(ctx context.Context, realm *keycloakAlpha.ClusterKeycloakRealm) (*KeycloakAuthData, error) {

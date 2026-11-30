@@ -64,6 +64,9 @@ type Helper struct {
 	// enableOwnerRef is a flag to enable legacy owner reference to Keycloak and KeycloakRealm for operator objects.
 	// This is needed for backward compatibility with the old version of the operator.
 	enableOwnerRef bool
+	// clusterMode serves ClusterKeycloak and ClusterKeycloakRealm to namespaced referrers.
+	// Default: off; every such reference is denied.
+	clusterMode bool
 	// guard vets the Keycloak URL a custom resource points at.
 	guard *destination.Guard
 }
@@ -99,6 +102,14 @@ func MakeHelper(
 func EnableOwnerRef(setOwnerRef bool) func(*Helper) {
 	return func(h *Helper) {
 		h.enableOwnerRef = setOwnerRef
+	}
+}
+
+// EnableClusterMode is an option to serve cluster kinds to namespaced referrers.
+// Enable it when the operator reconciles cluster-wide.
+func EnableClusterMode(enabled bool) func(*Helper) {
+	return func(h *Helper) {
+		h.clusterMode = enabled
 	}
 }
 
@@ -140,11 +151,9 @@ func (h *Helper) SetKeycloakOwnerRef(ctx context.Context, object ObjectWithKeycl
 		return nil
 
 	case keycloakAlpha.ClusterKeycloakKind:
-		clusterKc := &keycloakAlpha.ClusterKeycloak{}
-		if err := h.client.Get(ctx, types.NamespacedName{
-			Name: name,
-		}, clusterKc); err != nil {
-			return fmt.Errorf("failed to get ClusterKeycloak: %w", err)
+		clusterKc, err := h.getClusterKeycloakForOwnerRef(ctx, object, name)
+		if err != nil {
+			return err
 		}
 
 		original := deepCopyObject(object)
@@ -162,6 +171,26 @@ func (h *Helper) SetKeycloakOwnerRef(ctx context.Context, object ObjectWithKeycl
 	default:
 		return fmt.Errorf("unknown keycloak kind: %s", kind)
 	}
+}
+
+// getClusterKeycloakForOwnerRef reads the ClusterKeycloak that object references.
+// A ClusterKeycloakRealm is cluster-scoped and is not checked against spec.allowedNamespaces;
+// namespaced objects are, by their own namespace.
+func (h *Helper) getClusterKeycloakForOwnerRef(
+	ctx context.Context,
+	object ObjectWithKeycloakRef,
+	name string,
+) (*keycloakAlpha.ClusterKeycloak, error) {
+	if _, clusterScoped := object.(*keycloakAlpha.ClusterKeycloakRealm); clusterScoped {
+		clusterKc := &keycloakAlpha.ClusterKeycloak{}
+		if err := h.client.Get(ctx, types.NamespacedName{Name: name}, clusterKc); err != nil {
+			return nil, fmt.Errorf("failed to get ClusterKeycloak: %w", err)
+		}
+
+		return clusterKc, nil
+	}
+
+	return h.clusterRefs().ClusterKeycloak(ctx, name, object.GetNamespace())
 }
 
 // SetRealmOwnerRef sets the realm controller reference on object.
@@ -209,11 +238,9 @@ func (h *Helper) SetRealmOwnerRef(ctx context.Context, object ObjectWithRealmRef
 		return nil
 
 	case keycloakAlpha.ClusterKeycloakRealmKind:
-		clusterRealm := &keycloakAlpha.ClusterKeycloakRealm{}
-		if err := h.client.Get(ctx, types.NamespacedName{
-			Name: name,
-		}, clusterRealm); err != nil {
-			return fmt.Errorf("failed to get ClusterKeycloakRealm: %w", err)
+		clusterRealm, err := h.clusterRefs().ClusterKeycloakRealm(ctx, name, object.GetNamespace())
+		if err != nil {
+			return err
 		}
 
 		original := deepCopyObject(object)
