@@ -104,6 +104,18 @@ The master realm is never deleted from Keycloak; removing its custom resource on
         </td>
         <td>true</td>
       </tr><tr>
+        <td><b>allowedNamespaces</b></td>
+        <td>[]string</td>
+        <td>
+          AllowedNamespaces lists the namespaces whose resources may reference this ClusterKeycloakRealm in spec.realmRef.
+Unset: the operator namespace only. Empty: no namespace. ["*"]: every namespace.
+Other entries are exact namespace names; "*" is valid only as the sole entry.
+The allowedNamespaces of the ClusterKeycloak is not checked for these references.<br/>
+          <br/>
+            <i>Validations</i>:<li>!self.exists(e, e == '*') || size(self) == 1: "*" must be the only entry</li>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b><a href="#clusterkeycloakrealmspecauthenticationflows">authenticationFlows</a></b></td>
         <td>object</td>
         <td>
@@ -1834,6 +1846,19 @@ Deprecated: Use Auth instead. When Auth is set, this field is ignored.<br/>
           <br/>
             <i>Enum</i>: serviceAccount, user<br/>
             <i>Default</i>: user<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>allowedNamespaces</b></td>
+        <td>[]string</td>
+        <td>
+          AllowedNamespaces lists the namespaces whose KeycloakRealm resources may reference this ClusterKeycloak.
+Unset: the operator namespace only. Empty: no namespace. ["*"]: every namespace.
+Other entries are exact namespace names; "*" is valid only as the sole entry.
+A ClusterKeycloakRealm that names this ClusterKeycloak is not checked against this list.
+A resource whose spec.realmRef names a ClusterKeycloakRealm is checked against that realm's allowedNamespaces.<br/>
+          <br/>
+            <i>Validations</i>:<li>!self.exists(e, e == '*') || size(self) == 1: "*" must be the only entry</li>
         </td>
         <td>false</td>
       </tr><tr>

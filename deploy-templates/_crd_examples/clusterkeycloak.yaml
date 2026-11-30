@@ -7,6 +7,28 @@ spec:
   url: https://keycloak.example.com
 
 ---
+# Namespaces whose KeycloakRealm resources may reference this ClusterKeycloak.
+# Unset: the operator namespace only. Empty list: no namespace.
+# ["*"]: every namespace, as in 1.36; it gives every namespace the admin login of this object.
+# "*" is valid only as the sole entry.
+apiVersion: v1.edp.epam.com/v1alpha1
+kind: ClusterKeycloak
+metadata:
+  name: clusterkeycloak-allowed-namespaces
+spec:
+  url: https://keycloak.example.com
+  allowedNamespaces:
+    - team-a
+    - team-b
+  auth:
+    passwordGrant:
+      username:
+        value: admin
+      passwordRef:
+        name: keycloak-access
+        key: password
+
+---
 # Password grant authentication
 apiVersion: v1.edp.epam.com/v1alpha1
 kind: ClusterKeycloak

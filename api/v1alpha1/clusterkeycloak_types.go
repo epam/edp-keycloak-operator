@@ -1,6 +1,8 @@
 package v1alpha1
 
 import (
+	"slices"
+
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/epam/edp-keycloak-operator/api/common"
@@ -51,6 +53,41 @@ type ClusterKeycloakSpec struct {
 	// +optional
 	// +kubebuilder:example=keycloak.example.com
 	TLSServerName common.TLSServerName `json:"tlsServerName,omitempty"`
+
+	// AllowedNamespaces lists the namespaces whose KeycloakRealm resources may reference this ClusterKeycloak.
+	// Unset: the operator namespace only. Empty: no namespace. ["*"]: every namespace.
+	// Other entries are exact namespace names; "*" is valid only as the sole entry.
+	// A ClusterKeycloakRealm that names this ClusterKeycloak is not checked against this list.
+	// A resource whose spec.realmRef names a ClusterKeycloakRealm is checked against that realm's allowedNamespaces.
+	// +optional
+	// +nullable
+	// +listType=set
+	// +kubebuilder:validation:MaxItems=4096
+	// +kubebuilder:validation:XValidation:rule="!self.exists(e, e == '*') || size(self) == 1",message="\"*\" must be the only entry"
+	AllowedNamespaces *[]common.NamespaceName `json:"allowedNamespaces,omitempty"`
+}
+
+// AllowsNamespace reports whether a resource in namespace may reference this ClusterKeycloak.
+func (in *ClusterKeycloak) AllowsNamespace(namespace, operatorNamespace string) bool {
+	return allowsNamespace(in.Spec.AllowedNamespaces, namespace, operatorNamespace)
+}
+
+// allowsNamespace: a nil list allows the operator namespace only; ["*"] allows every namespace;
+// any other list allows exactly its entries. An empty namespace is allowed by no list.
+func allowsNamespace(list *[]common.NamespaceName, namespace, operatorNamespace string) bool {
+	if namespace == "" {
+		return false
+	}
+
+	if list == nil {
+		return namespace == operatorNamespace
+	}
+
+	if len(*list) == 1 && (*list)[0] == common.AllNamespaces {
+		return true
+	}
+
+	return slices.Contains(*list, common.NamespaceName(namespace))
 }
 
 func (in *ClusterKeycloak) GetAdminType() string {

@@ -7,6 +7,8 @@ metadata:
 spec:
   clusterKeycloakRef: clusterkeycloak-sample
   realmName: realm-sample
+  # Namespaces whose resources may use this object. Unset: the operator namespace only.
+  # allowedNamespaces: ["*"]   # every namespace
   organizationsEnabled: false
   localization:
     internationalizationEnabled: true

@@ -7,6 +7,8 @@ metadata:
 spec:
   secret: keycloak-access
   url: https://keycloak.example.com
+  # Namespaces whose resources may use this object. Unset: the operator namespace only.
+  # allowedNamespaces: ["*"]   # every namespace
 
 
 ---
