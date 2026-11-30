@@ -61,6 +61,8 @@ extraVolumeMounts: []
 
 # -- If clusterReconciliationEnabled is true, the operator reconciles all Keycloak instances in the cluster;
 #  otherwise, it only reconciles instances in the same namespace by default, and cluster-scoped resources are ignored.
+#  ClusterKeycloak and ClusterKeycloakRealm serve only the namespaces in their spec.allowedNamespaces; unset: the operator namespace.
+#  With false, references to ClusterKeycloak and ClusterKeycloakRealm are denied.
 clusterReconciliationEnabled: false
 
 # -- If set to true, the operator will set the owner reference for all resources that have Keycloak or KeycloakRealm as reference.

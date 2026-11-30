@@ -1,5 +1,117 @@
 # Upgrade
 
+## From 1.36.x to 1.37.x
+
+Do the steps in this order. The 1.36 CRDs of `ClusterKeycloak` and `ClusterKeycloakRealm` prune `spec.allowedNamespaces`: write it only after step 3.
+
+**Step 1. Inventory and review**
+
+1.37.0 allows a cluster object only for the namespaces in its `spec.allowedNamespaces`; unset: the operator namespace only.
+A resource in another namespace fails the reconcile with `namespace not allowed: ...` in `status.value`, is retried at an interval that grows with each failure, and writes nothing to Keycloak. An edit to the denied resource's spec, or an operator restart, triggers a reconcile sooner; editing the cluster object does not.
+1.36.0 and earlier allowed every namespace.
+A namespaced install (`WATCH_NAMESPACE` set: Helm `clusterReconciliationEnabled: false`, the kustomize manifest, OLM OwnNamespace or SingleNamespace) denies every reference to a cluster object, whatever its list. See [security.md](security.md).
+
+Each command prints the cluster object and a namespace that references it. The operator namespace is included.
+
+```sh
+kubectl get keycloakrealms -A -o json | jq -r '.items[] | select(.spec.keycloakRef.kind == "ClusterKeycloak") | "\(.spec.keycloakRef.name) \(.metadata.namespace)"' | sort -u
+kubectl get keycloakclients,keycloakrealmgroups,keycloakrealmroles,keycloakrealmrolebatches,keycloakrealmusers,keycloakauthflows,keycloakrealmcomponents,keycloakrealmidentityproviders,keycloakclientscopes,keycloakorganizations -A -o json | jq -r '.items[] | select(.spec.realmRef.kind == "ClusterKeycloakRealm") | "\(.spec.realmRef.name) \(.metadata.namespace)"' | sort -u
+```
+
+The first command lists the namespaces of `KeycloakRealm` resources, which the `ClusterKeycloak` list governs. The second lists the namespaces of resources with a `realmRef` to a `ClusterKeycloakRealm`, which the `ClusterKeycloakRealm` list governs.
+A resource with a `realmRef` to a `KeycloakRealm` is covered by the first command, through that `KeycloakRealm`.
+
+For each line, review the namespace; you write it in step 4.
+
+- Unset list: only the operator namespace keeps access.
+- A set list replaces that default: list every namespace that must keep access, the operator namespace too.
+- Granting a namespace gives every principal that can create the referencing resources there the access of the cluster object. See [security.md](security.md).
+
+**Step 2. Scale every operator release to 0**
+
+Run the scale command for every operator release on the cluster. Default `<name>`: `keycloak-operator`.
+
+```sh
+kubectl scale deployment <name> -n <namespace> --replicas=0
+```
+
+**Step 3. Replace the CRDs**
+
+CRDs are cluster-wide: run once per cluster.
+
+```sh
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_clusterkeycloakrealms.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_clusterkeycloaks.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakauthflows.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakclients.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakclientscopes.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakorganizations.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmcomponents.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmgroups.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmidentityproviders.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmrolebatches.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmroles.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealms.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmusers.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.37.0/deploy-templates/crds/v1.edp.epam.com_keycloaks.yaml
+```
+
+A `replace` that reports `NotFound`: run `kubectl create -f` with the same URL.
+
+**Step 4. Write `spec.allowedNamespaces` and read it back**
+
+For each cluster object from step 1, add the reviewed namespaces:
+
+```yaml
+spec:
+  allowedNamespaces:
+    - <namespace>
+```
+
+To keep the 1.36 behaviour for an object, set `["*"]`: every namespace may use it, and every namespace gets its admin login.
+Write it after step 3:
+
+```yaml
+spec:
+  allowedNamespaces:
+    - "*"
+```
+
+A list written before step 3 is pruned by the 1.36 CRD; write it after the replace. Read it back:
+
+```sh
+kubectl get clusterkeycloak <name> -o jsonpath='{.spec.allowedNamespaces}'
+kubectl get clusterkeycloakrealm <name> -o jsonpath='{.spec.allowedNamespaces}'
+```
+
+**Step 5. Upgrade the chart**
+
+`<release>`: the Helm release name. `--reset-then-reuse-values` (Helm 3.14+) keeps your values and takes the defaults of new chart keys. `helm upgrade` sets the replica count from the chart values.
+
+If `helm get values <release> -n <namespace>` shows `image.tag`, add `--set image.tag=` to the upgrade: the chart then uses its own version.
+
+```sh
+helm repo update epamedp
+helm upgrade <release> epamedp/keycloak-operator --version 1.37.0 -n <namespace> --reset-then-reuse-values
+```
+
+After the upgrade, confirm the running image; the lists apply only to a 1.37 manager:
+
+```sh
+kubectl rollout status deployment/<name> -n <namespace>
+kubectl get deployment <name> -n <namespace> -o jsonpath='{.spec.template.spec.containers[0].image}'
+```
+
+Deleting a resource that is denied keeps its finalizer. Cluster-wide operator: add its namespace to the list first; this authorizes every reference from that namespace. Namespaced operator: the resource keeps its finalizer until the operator runs cluster-wide or the finalizer is removed by hand. Removing the finalizer by hand leaves the Keycloak object in place.
+
+Behaviour by version pair:
+
+| Operator | CRDs | Result |
+|---|---|---|
+| 1.37 | 1.37 | A cluster object serves the namespaces in its `spec.allowedNamespaces`; unset: the operator namespace only. |
+| 1.37 | 1.36 | The API server prunes `spec.allowedNamespaces`, so every cluster object reads as unset: only the operator namespace is allowed, every other namespace is denied. A list or `[]` that you wrote is lost until the CRD is replaced. |
+| 1.36 | 1.37 | The operator ignores the field: every namespace is still allowed until the operator is upgraded. |
+
 ## From 1.35.x to 1.36.x
 
 Keycloak 26.4 to 26.8 (1.35: 26.4 to 26.7). Requires Kubernetes 1.32+ or OpenShift 4.19+; `helm upgrade` fails on older clusters.
