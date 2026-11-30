@@ -92,7 +92,7 @@ var _ = Describe("Organization controller", Ordered, func() {
 			g.Expect(createdOrg.Status.Value).Should(Equal(common.StatusOK))
 			g.Expect(createdOrg.Status.OrganizationID).ShouldNot(BeEmpty())
 
-			keycloakClient, err = h.CreateKeycloakClientFromRealmRef(ctx, createdOrg)
+			keycloakClient, _, err = h.CreateKeycloakClientFromRealmRef(ctx, createdOrg)
 			g.Expect(err).ShouldNot(HaveOccurred())
 		}).WithTimeout(time.Second * 30).WithPolling(time.Second).Should(Succeed())
 

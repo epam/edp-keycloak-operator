@@ -34,7 +34,6 @@ const (
 type fakeRealmRefHelper struct {
 	ownerRefErr error
 	clientErr   error
-	realmErr    error
 	kClient     *keycloakapi.KeycloakClient
 }
 
@@ -42,20 +41,14 @@ func (f fakeRealmRefHelper) SetRealmOwnerRef(context.Context, ObjectWithRealmRef
 	return f.ownerRefErr
 }
 
-func (f fakeRealmRefHelper) CreateKeycloakClientFromRealmRef(context.Context, ObjectWithRealmRef) (*keycloakapi.KeycloakClient, error) {
+func (f fakeRealmRefHelper) CreateKeycloakClientFromRealmRef(
+	context.Context, ObjectWithRealmRef,
+) (*keycloakapi.KeycloakClient, string, error) {
 	if f.clientErr != nil {
-		return nil, f.clientErr
+		return nil, "", f.clientErr
 	}
 
-	return f.kClient, nil
-}
-
-func (f fakeRealmRefHelper) GetRealmNameFromRef(context.Context, ObjectWithRealmRef) (string, error) {
-	if f.realmErr != nil {
-		return "", f.realmErr
-	}
-
-	return testFakeRealm, nil
+	return f.kClient, testFakeRealm, nil
 }
 
 func TestReconcileRealmRef(t *testing.T) {
@@ -122,13 +115,6 @@ func TestReconcileRealmRef(t *testing.T) {
 			helper:      fakeRealmRefHelper{clientErr: errors.New("unable to get realm")},
 			wantErrMsgs: []string{"failed to create Keycloak client: unable to get realm"},
 			wantValue:   "failed to create Keycloak client: unable to get realm",
-			wantWrites:  1,
-		},
-		{
-			name:        "realm name error is written",
-			helper:      fakeRealmRefHelper{realmErr: errors.New("no realm name")},
-			wantErrMsgs: []string{"unable to get realm name from ref: no realm name"},
-			wantValue:   "unable to get realm name from ref: no realm name",
 			wantWrites:  1,
 		},
 		{

@@ -214,12 +214,8 @@ type fakeHelper struct{}
 
 func (fakeHelper) CreateKeycloakClientFromRealmRef(
 	context.Context, helper.ObjectWithRealmRef,
-) (*keycloakapi.KeycloakClient, error) {
-	return &keycloakapi.KeycloakClient{}, nil
-}
-
-func (fakeHelper) GetRealmNameFromRef(context.Context, helper.ObjectWithRealmRef) (string, error) {
-	return "realm", nil
+) (*keycloakapi.KeycloakClient, string, error) {
+	return &keycloakapi.KeycloakClient{}, "realm", nil
 }
 
 func TestReconcileOrganization_DeletingSkipsMigration(t *testing.T) {

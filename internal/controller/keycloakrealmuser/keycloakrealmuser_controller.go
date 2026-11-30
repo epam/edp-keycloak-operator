@@ -27,8 +27,7 @@ const finalizerName = "keycloak.realmuser.operator.finalizer.name"
 type Helper interface {
 	TryRemoveFinalizer(ctx context.Context, obj client.Object, finalizer string) error
 	SetRealmOwnerRef(ctx context.Context, object helper.ObjectWithRealmRef) error
-	GetRealmNameFromRef(ctx context.Context, object helper.ObjectWithRealmRef) (string, error)
-	CreateKeycloakClientFromRealmRef(ctx context.Context, object helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, error)
+	CreateKeycloakClientFromRealmRef(ctx context.Context, object helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, string, error)
 }
 
 type Reconcile struct {
@@ -150,7 +149,7 @@ func (r *Reconcile) tryReconcile(ctx context.Context, instance *keycloakApi.Keyc
 		return fmt.Errorf("unable to set realm owner ref: %w", err)
 	}
 
-	kClient, err := r.helper.CreateKeycloakClientFromRealmRef(ctx, instance)
+	kClient, realmName, err := r.helper.CreateKeycloakClientFromRealmRef(ctx, instance)
 	if err != nil {
 		// if the realm is already deleted try to delete finalizer
 		if errors.Is(err, helper.ErrKeycloakRealmNotFound) {
@@ -162,11 +161,6 @@ func (r *Reconcile) tryReconcile(ctx context.Context, instance *keycloakApi.Keyc
 		}
 
 		return fmt.Errorf("unable to create keycloak v2 client from ref: %w", err)
-	}
-
-	realmName, err := r.helper.GetRealmNameFromRef(ctx, instance)
-	if err != nil {
-		return fmt.Errorf("unable to get realm name from ref: %w", err)
 	}
 
 	if instance.Spec.KeepResource {

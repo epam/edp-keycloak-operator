@@ -325,7 +325,7 @@ func (_c *MockControllerHelper_CreateKeycloakClientFromRealm_Call) RunAndReturn(
 }
 
 // CreateKeycloakClientFromRealmRef provides a mock function for the type MockControllerHelper
-func (_mock *MockControllerHelper) CreateKeycloakClientFromRealmRef(ctx context.Context, object helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, error) {
+func (_mock *MockControllerHelper) CreateKeycloakClientFromRealmRef(ctx context.Context, object helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, string, error) {
 	ret := _mock.Called(ctx, object)
 
 	if len(ret) == 0 {
@@ -333,8 +333,9 @@ func (_mock *MockControllerHelper) CreateKeycloakClientFromRealmRef(ctx context.
 	}
 
 	var r0 *keycloakapi.KeycloakClient
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, error)); ok {
+	var r1 string
+	var r2 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, string, error)); ok {
 		return returnFunc(ctx, object)
 	}
 	if returnFunc, ok := ret.Get(0).(func(context.Context, helper.ObjectWithRealmRef) *keycloakapi.KeycloakClient); ok {
@@ -344,12 +345,17 @@ func (_mock *MockControllerHelper) CreateKeycloakClientFromRealmRef(ctx context.
 			r0 = ret.Get(0).(*keycloakapi.KeycloakClient)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, helper.ObjectWithRealmRef) error); ok {
+	if returnFunc, ok := ret.Get(1).(func(context.Context, helper.ObjectWithRealmRef) string); ok {
 		r1 = returnFunc(ctx, object)
 	} else {
-		r1 = ret.Error(1)
+		r1 = ret.Get(1).(string)
 	}
-	return r0, r1
+	if returnFunc, ok := ret.Get(2).(func(context.Context, helper.ObjectWithRealmRef) error); ok {
+		r2 = returnFunc(ctx, object)
+	} else {
+		r2 = ret.Error(2)
+	}
+	return r0, r1, r2
 }
 
 // MockControllerHelper_CreateKeycloakClientFromRealmRef_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'CreateKeycloakClientFromRealmRef'
@@ -382,78 +388,12 @@ func (_c *MockControllerHelper_CreateKeycloakClientFromRealmRef_Call) Run(run fu
 	return _c
 }
 
-func (_c *MockControllerHelper_CreateKeycloakClientFromRealmRef_Call) Return(keycloakClient *keycloakapi.KeycloakClient, err error) *MockControllerHelper_CreateKeycloakClientFromRealmRef_Call {
-	_c.Call.Return(keycloakClient, err)
+func (_c *MockControllerHelper_CreateKeycloakClientFromRealmRef_Call) Return(keycloakClient *keycloakapi.KeycloakClient, s string, err error) *MockControllerHelper_CreateKeycloakClientFromRealmRef_Call {
+	_c.Call.Return(keycloakClient, s, err)
 	return _c
 }
 
-func (_c *MockControllerHelper_CreateKeycloakClientFromRealmRef_Call) RunAndReturn(run func(ctx context.Context, object helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, error)) *MockControllerHelper_CreateKeycloakClientFromRealmRef_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// GetRealmNameFromRef provides a mock function for the type MockControllerHelper
-func (_mock *MockControllerHelper) GetRealmNameFromRef(ctx context.Context, object helper.ObjectWithRealmRef) (string, error) {
-	ret := _mock.Called(ctx, object)
-
-	if len(ret) == 0 {
-		panic("no return value specified for GetRealmNameFromRef")
-	}
-
-	var r0 string
-	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, helper.ObjectWithRealmRef) (string, error)); ok {
-		return returnFunc(ctx, object)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, helper.ObjectWithRealmRef) string); ok {
-		r0 = returnFunc(ctx, object)
-	} else {
-		r0 = ret.Get(0).(string)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, helper.ObjectWithRealmRef) error); ok {
-		r1 = returnFunc(ctx, object)
-	} else {
-		r1 = ret.Error(1)
-	}
-	return r0, r1
-}
-
-// MockControllerHelper_GetRealmNameFromRef_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'GetRealmNameFromRef'
-type MockControllerHelper_GetRealmNameFromRef_Call struct {
-	*mock.Call
-}
-
-// GetRealmNameFromRef is a helper method to define mock.On call
-//   - ctx context.Context
-//   - object helper.ObjectWithRealmRef
-func (_e *MockControllerHelper_Expecter) GetRealmNameFromRef(ctx any, object any) *MockControllerHelper_GetRealmNameFromRef_Call {
-	return &MockControllerHelper_GetRealmNameFromRef_Call{Call: _e.mock.On("GetRealmNameFromRef", ctx, object)}
-}
-
-func (_c *MockControllerHelper_GetRealmNameFromRef_Call) Run(run func(ctx context.Context, object helper.ObjectWithRealmRef)) *MockControllerHelper_GetRealmNameFromRef_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 helper.ObjectWithRealmRef
-		if args[1] != nil {
-			arg1 = args[1].(helper.ObjectWithRealmRef)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockControllerHelper_GetRealmNameFromRef_Call) Return(s string, err error) *MockControllerHelper_GetRealmNameFromRef_Call {
-	_c.Call.Return(s, err)
-	return _c
-}
-
-func (_c *MockControllerHelper_GetRealmNameFromRef_Call) RunAndReturn(run func(ctx context.Context, object helper.ObjectWithRealmRef) (string, error)) *MockControllerHelper_GetRealmNameFromRef_Call {
+func (_c *MockControllerHelper_CreateKeycloakClientFromRealmRef_Call) RunAndReturn(run func(ctx context.Context, object helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, string, error)) *MockControllerHelper_CreateKeycloakClientFromRealmRef_Call {
 	_c.Call.Return(run)
 	return _c
 }

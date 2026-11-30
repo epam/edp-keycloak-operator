@@ -27,8 +27,7 @@ type Helper interface {
 	TryRemoveFinalizer(ctx context.Context, obj client.Object, finalizer string) error
 	TryToDelete(ctx context.Context, obj client.Object, terminator helper.Terminator, finalizer string) (isDeleted bool, resultErr error)
 	SetRealmOwnerRef(ctx context.Context, object helper.ObjectWithRealmRef) error
-	CreateKeycloakClientFromRealmRef(ctx context.Context, object helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, error)
-	GetRealmNameFromRef(ctx context.Context, object helper.ObjectWithRealmRef) (string, error)
+	CreateKeycloakClientFromRealmRef(ctx context.Context, object helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, string, error)
 }
 
 func NewReconcileKeycloakRealmGroup(
@@ -128,7 +127,7 @@ func (r *ReconcileKeycloakRealmGroup) tryReconcile(ctx context.Context, keycloak
 		return false, fmt.Errorf("unable to set realm owner ref: %w", err)
 	}
 
-	kClient, err := r.helper.CreateKeycloakClientFromRealmRef(ctx, keycloakRealmGroup)
+	kClient, realmName, err := r.helper.CreateKeycloakClientFromRealmRef(ctx, keycloakRealmGroup)
 	if err != nil {
 		if errors.Is(err, helper.ErrKeycloakRealmNotFound) && keycloakRealmGroup.GetDeletionTimestamp() != nil {
 			if removeErr := r.helper.TryRemoveFinalizer(ctx, keycloakRealmGroup, keyCloakRealmGroupOperatorFinalizerName); removeErr != nil {
@@ -139,11 +138,6 @@ func (r *ReconcileKeycloakRealmGroup) tryReconcile(ctx context.Context, keycloak
 		}
 
 		return false, fmt.Errorf("unable to create keycloak v2 client from realm ref: %w", err)
-	}
-
-	realmName, err := r.helper.GetRealmNameFromRef(ctx, keycloakRealmGroup)
-	if err != nil {
-		return false, fmt.Errorf("unable to get realm name from ref: %w", err)
 	}
 
 	deleted, err = r.helper.TryToDelete(

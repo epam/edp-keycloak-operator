@@ -51,8 +51,7 @@ func TestReconcileKeycloakRealmGroup_Reconcile(t *testing.T) {
 
 	expectClient := func(h *helpermock.MockControllerHelper, kClient *keycloakapi.KeycloakClient) {
 		h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
-		h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).Return(kClient, nil)
-		h.EXPECT().GetRealmNameFromRef(mock.Anything, mock.Anything).Return("realm", nil)
+		h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).Return(kClient, "realm", nil)
 	}
 
 	removeFinalizer := func(t *testing.T, cl client.Client, obj client.Object, finalizer string) error {
@@ -113,7 +112,7 @@ func TestReconcileKeycloakRealmGroup_Reconcile(t *testing.T) {
 			setup: func(t *testing.T, h *helpermock.MockControllerHelper, cl client.Client) {
 				h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
 				h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-					Return(nil, fmt.Errorf("x: %w", helper.ErrKeycloakRealmNotFound))
+					Return(nil, "", fmt.Errorf("x: %w", helper.ErrKeycloakRealmNotFound))
 				h.EXPECT().TryRemoveFinalizer(mock.Anything, mock.Anything, keyCloakRealmGroupOperatorFinalizerName).
 					RunAndReturn(func(_ context.Context, obj client.Object, finalizer string) error {
 						return removeFinalizer(t, cl, obj, finalizer)
@@ -128,7 +127,7 @@ func TestReconcileKeycloakRealmGroup_Reconcile(t *testing.T) {
 			setup: func(_ *testing.T, h *helpermock.MockControllerHelper, _ client.Client) {
 				h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
 				h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-					Return(nil, fmt.Errorf("x: %w", helper.ErrKeycloakRealmNotFound))
+					Return(nil, "", fmt.Errorf("x: %w", helper.ErrKeycloakRealmNotFound))
 				h.EXPECT().TryRemoveFinalizer(mock.Anything, mock.Anything, keyCloakRealmGroupOperatorFinalizerName).
 					Return(errors.New("patch failed"))
 				expectBackoff(h)
@@ -143,7 +142,7 @@ func TestReconcileKeycloakRealmGroup_Reconcile(t *testing.T) {
 			setup: func(_ *testing.T, h *helpermock.MockControllerHelper, _ client.Client) {
 				h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
 				h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-					Return(nil, fmt.Errorf("x: %w", helper.ErrKeycloakRealmNotFound))
+					Return(nil, "", fmt.Errorf("x: %w", helper.ErrKeycloakRealmNotFound))
 				expectBackoff(h)
 			},
 			wantRequeue: backoff,
@@ -171,7 +170,7 @@ func TestReconcileKeycloakRealmGroup_Reconcile(t *testing.T) {
 			setup: func(_ *testing.T, h *helpermock.MockControllerHelper, _ client.Client) {
 				h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
 				h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-					Return(nil, fmt.Errorf("x: %w", helper.ErrKeycloakIsNotAvailable))
+					Return(nil, "", fmt.Errorf("x: %w", helper.ErrKeycloakIsNotAvailable))
 			},
 			wantRequeue:   helper.RequeueOnKeycloakNotAvailablePeriod,
 			wantUnchanged: true,

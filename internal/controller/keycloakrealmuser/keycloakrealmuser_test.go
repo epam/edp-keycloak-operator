@@ -435,8 +435,7 @@ func TestReconcile_ConditionOnlyStatusChangeIsPersisted(t *testing.T) {
 	h := helpermock.NewMockControllerHelper(t)
 	h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
 	h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-		Return(&keycloakapi.KeycloakClient{Users: users}, nil)
-	h.EXPECT().GetRealmNameFromRef(mock.Anything, mock.Anything).Return("realm", nil)
+		Return(&keycloakapi.KeycloakClient{Users: users}, "realm", nil)
 
 	ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
 	r := NewReconcile(cl, h)
