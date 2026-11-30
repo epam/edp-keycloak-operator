@@ -24,8 +24,7 @@ type RealmRefObject interface {
 // RealmRefHelper is the subset of Helper that ReconcileRealmRef calls.
 type RealmRefHelper interface {
 	SetRealmOwnerRef(ctx context.Context, object ObjectWithRealmRef) error
-	CreateKeycloakClientFromRealmRef(ctx context.Context, object ObjectWithRealmRef) (*keycloakapi.KeycloakClient, error)
-	GetRealmNameFromRef(ctx context.Context, object ObjectWithRealmRef) (string, error)
+	CreateKeycloakClientFromRealmRef(ctx context.Context, object ObjectWithRealmRef) (*keycloakapi.KeycloakClient, string, error)
 }
 
 // RealmRefReconcile configures ReconcileRealmRef for one kind.
@@ -113,7 +112,7 @@ func initRealmRef[T RealmRefObject](
 		return nil, "", false, fmt.Errorf("unable to set realm owner ref: %w", err)
 	}
 
-	kClient, err := cfg.Helper.CreateKeycloakClientFromRealmRef(ctx, obj)
+	kClient, realmName, err := cfg.Helper.CreateKeycloakClientFromRealmRef(ctx, obj)
 	if err != nil {
 		if errors.Is(err, ErrKeycloakRealmNotFound) && obj.GetDeletionTimestamp() != nil {
 			stop, removeErr := RemoveFinalizersOnRealmNotFound(ctx, k8sClient, obj, cfg.Finalizers...)
@@ -127,11 +126,6 @@ func initRealmRef[T RealmRefObject](
 		}
 
 		return nil, "", false, fmt.Errorf("failed to create Keycloak client: %w", err)
-	}
-
-	realmName, err := cfg.Helper.GetRealmNameFromRef(ctx, obj)
-	if err != nil {
-		return nil, "", false, fmt.Errorf("unable to get realm name from ref: %w", err)
 	}
 
 	return kClient, realmName, false, nil

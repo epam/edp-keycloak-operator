@@ -42,12 +42,12 @@ func TestReconcile_PreChainErrorWritesStatus(t *testing.T) {
 
 	realmGone := func(h *helpermock.MockControllerHelper) {
 		h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-			Return(nil, helper.ErrKeycloakRealmNotFound)
+			Return(nil, "", helper.ErrKeycloakRealmNotFound)
 	}
 
 	clientOK := func(h *helpermock.MockControllerHelper) {
 		h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-			Return(&keycloakapi.KeycloakClient{}, nil)
+			Return(&keycloakapi.KeycloakClient{}, "realm", nil)
 	}
 
 	tests := []struct {
@@ -67,27 +67,17 @@ func TestReconcile_PreChainErrorWritesStatus(t *testing.T) {
 			name: "client creation error",
 			setup: func(h *helpermock.MockControllerHelper) {
 				h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-					Return(nil, errors.New("unable to get realm"))
+					Return(nil, "", errors.New("unable to get realm"))
 			},
 			wantValue:   "failed to create Keycloak client: unable to get realm",
 			wantErrMsgs: []string{"failed to create Keycloak client: unable to get realm"},
 			wantWrites:  1,
 		},
 		{
-			name: "realm name error",
-			setup: func(h *helpermock.MockControllerHelper) {
-				clientOK(h)
-				h.EXPECT().GetRealmNameFromRef(mock.Anything, mock.Anything).Return("", errors.New("no realm name"))
-			},
-			wantValue:   "unable to get realm name from ref: no realm name",
-			wantErrMsgs: []string{"unable to get realm name from ref: no realm name"},
-			wantWrites:  1,
-		},
-		{
 			name: "keycloak not available requeues without status write",
 			setup: func(h *helpermock.MockControllerHelper) {
 				h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-					Return(nil, fmt.Errorf("x: %w", helper.ErrKeycloakIsNotAvailable))
+					Return(nil, "", fmt.Errorf("x: %w", helper.ErrKeycloakIsNotAvailable))
 			},
 			wantValue:   "OK",
 			wantRequeue: helper.RequeueOnKeycloakNotAvailablePeriod,
@@ -96,7 +86,6 @@ func TestReconcile_PreChainErrorWritesStatus(t *testing.T) {
 			name: "finalizer add error",
 			setup: func(h *helpermock.MockControllerHelper) {
 				clientOK(h)
-				h.EXPECT().GetRealmNameFromRef(mock.Anything, mock.Anything).Return("realm", nil)
 			},
 			patch:       failPatch,
 			wantValue:   "failed to add finalizer to",
@@ -122,7 +111,7 @@ func TestReconcile_PreChainErrorWritesStatus(t *testing.T) {
 			name: "same error twice writes once",
 			setup: func(h *helpermock.MockControllerHelper) {
 				h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-					Return(nil, errors.New("unable to get realm"))
+					Return(nil, "", errors.New("unable to get realm"))
 			},
 			runs:        2,
 			wantValue:   "failed to create Keycloak client: unable to get realm",
@@ -133,7 +122,7 @@ func TestReconcile_PreChainErrorWritesStatus(t *testing.T) {
 			name: "status write conflict returns the status error and stores nothing",
 			setup: func(h *helpermock.MockControllerHelper) {
 				h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-					Return(nil, errors.New("unable to get realm"))
+					Return(nil, "", errors.New("unable to get realm"))
 			},
 			statusFails: true,
 			wantValue:   "OK",
@@ -249,8 +238,7 @@ func TestReconcile_DeletionErrorWritesStatus(t *testing.T) {
 
 	h := helpermock.NewMockControllerHelper(t)
 	h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-		Return(&keycloakapi.KeycloakClient{Organizations: orgs}, nil)
-	h.EXPECT().GetRealmNameFromRef(mock.Anything, mock.Anything).Return("realm", nil)
+		Return(&keycloakapi.KeycloakClient{Organizations: orgs}, "realm", nil)
 
 	ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
 	r := NewReconcileOrganization(cl, h)

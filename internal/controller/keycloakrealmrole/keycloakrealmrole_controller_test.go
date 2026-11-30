@@ -55,8 +55,7 @@ func TestReconcileKeycloakRealmRole_Reconcile(t *testing.T) {
 
 		h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
 		h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-			Return(&keycloakapi.KeycloakClient{Roles: roles, Realms: realms}, nil)
-		h.EXPECT().GetRealmNameFromRef(mock.Anything, mock.Anything).Return("realm", nil)
+			Return(&keycloakapi.KeycloakClient{Roles: roles, Realms: realms}, "realm", nil)
 
 		return realms
 	}
@@ -64,7 +63,7 @@ func TestReconcileKeycloakRealmRole_Reconcile(t *testing.T) {
 	expectRealmGone := func(h *helpermock.MockControllerHelper) {
 		h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
 		h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-			Return(nil, fmt.Errorf("x: %w", helper.ErrKeycloakRealmNotFound))
+			Return(nil, "", fmt.Errorf("x: %w", helper.ErrKeycloakRealmNotFound))
 	}
 
 	tests := []struct {
@@ -184,7 +183,7 @@ func TestReconcileKeycloakRealmRole_Reconcile(t *testing.T) {
 			setup: func(_ *testing.T, h *helpermock.MockControllerHelper, _ *v2mocks.MockRolesClient, _ client.Client) {
 				h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
 				h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
-					Return(nil, fmt.Errorf("x: %w", helper.ErrKeycloakIsNotAvailable))
+					Return(nil, "", fmt.Errorf("x: %w", helper.ErrKeycloakIsNotAvailable))
 			},
 			wantRequeue:   helper.RequeueOnKeycloakNotAvailablePeriod,
 			wantWrites:    1,

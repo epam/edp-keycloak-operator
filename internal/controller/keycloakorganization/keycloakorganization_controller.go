@@ -24,11 +24,7 @@ type Helper interface {
 	CreateKeycloakClientFromRealmRef(
 		ctx context.Context,
 		object helper.ObjectWithRealmRef,
-	) (*keycloakapi.KeycloakClient, error)
-	GetRealmNameFromRef(
-		ctx context.Context,
-		object helper.ObjectWithRealmRef,
-	) (string, error)
+	) (*keycloakapi.KeycloakClient, string, error)
 }
 
 const successRequeueTime = time.Minute * 10
@@ -152,7 +148,7 @@ func migrateDomains(organization *keycloakApi.KeycloakOrganization) bool {
 func (r *ReconcileOrganization) initializeReconciliation(ctx context.Context, organization *keycloakApi.KeycloakOrganization) (*keycloakapi.KeycloakClient, string, bool, error) {
 	log := ctrl.LoggerFrom(ctx)
 
-	kClient, err := r.helper.CreateKeycloakClientFromRealmRef(ctx, organization)
+	kClient, realmName, err := r.helper.CreateKeycloakClientFromRealmRef(ctx, organization)
 	if err != nil {
 		if errors.Is(err, helper.ErrKeycloakRealmNotFound) {
 			if organization.GetDeletionTimestamp() != nil {
@@ -172,11 +168,6 @@ func (r *ReconcileOrganization) initializeReconciliation(ctx context.Context, or
 		}
 
 		return nil, "", false, fmt.Errorf("failed to create Keycloak client: %w", err)
-	}
-
-	realmName, err := r.helper.GetRealmNameFromRef(ctx, organization)
-	if err != nil {
-		return nil, "", false, fmt.Errorf("unable to get realm name from ref: %w", err)
 	}
 
 	return kClient, realmName, false, nil

@@ -26,8 +26,7 @@ import (
 type Helper interface {
 	SetFailureCount(fc helper.FailureCountable) time.Duration
 	SetRealmOwnerRef(ctx context.Context, object helper.ObjectWithRealmRef) error
-	CreateKeycloakClientFromRealmRef(ctx context.Context, object helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, error)
-	GetRealmNameFromRef(ctx context.Context, object helper.ObjectWithRealmRef) (string, error)
+	CreateKeycloakClientFromRealmRef(ctx context.Context, object helper.ObjectWithRealmRef) (*keycloakapi.KeycloakClient, string, error)
 }
 
 const keyCloakClientOperatorFinalizerName = "keycloak.client.operator.finalizer.name"
@@ -114,7 +113,7 @@ func (r *ReconcileKeycloakClient) initializeReconciliation(ctx context.Context, 
 		return nil, "", false, fmt.Errorf("unable to set realm owner ref: %w", err)
 	}
 
-	kClient, err := r.helper.CreateKeycloakClientFromRealmRef(ctx, instance)
+	kClient, realmName, err := r.helper.CreateKeycloakClientFromRealmRef(ctx, instance)
 	if err != nil {
 		if errors.Is(err, helper.ErrKeycloakRealmNotFound) && instance.GetDeletionTimestamp() != nil {
 			stop, removeErr := helper.RemoveFinalizersOnRealmNotFound(ctx, r.client, instance, keyCloakClientOperatorFinalizerName)
@@ -128,11 +127,6 @@ func (r *ReconcileKeycloakClient) initializeReconciliation(ctx context.Context, 
 		}
 
 		return nil, "", false, fmt.Errorf("unable to create keycloak client from realm ref: %w", err)
-	}
-
-	realmName, err := r.helper.GetRealmNameFromRef(ctx, instance)
-	if err != nil {
-		return nil, "", false, fmt.Errorf("unable to get realm name from ref: %w", err)
 	}
 
 	return kClient, realmName, false, nil

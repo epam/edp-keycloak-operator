@@ -178,7 +178,7 @@ func TestCreateKeycloakClient_TLSServerNameReachesEveryPath(t *testing.T) {
 				return append(tlsTestKeycloak(url, caCertPEM, tlsServerName), tlsTestRealm(keycloakApi.KeycloakKind))
 			},
 			create: func(ctx context.Context, h *Helper) error {
-				_, err := h.CreateKeycloakClientFromRealmRef(ctx, tlsTestGroup(keycloakApi.KeycloakRealmKind))
+				_, _, err := h.CreateKeycloakClientFromRealmRef(ctx, tlsTestGroup(keycloakApi.KeycloakRealmKind))
 				return err
 			},
 		},
@@ -188,7 +188,7 @@ func TestCreateKeycloakClient_TLSServerNameReachesEveryPath(t *testing.T) {
 				return append(tlsTestClusterKeycloak(url, caCertPEM, tlsServerName), tlsTestClusterRealm())
 			},
 			create: func(ctx context.Context, h *Helper) error {
-				_, err := h.CreateKeycloakClientFromRealmRef(ctx, tlsTestGroup(keycloakAlpha.ClusterKeycloakRealmKind))
+				_, _, err := h.CreateKeycloakClientFromRealmRef(ctx, tlsTestGroup(keycloakAlpha.ClusterKeycloakRealmKind))
 				return err
 			},
 		},

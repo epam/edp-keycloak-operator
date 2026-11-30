@@ -52,10 +52,9 @@ type ControllerHelper interface {
 	TryRemoveFinalizer(ctx context.Context, obj client.Object, finalizer string) error
 	CreateKeycloakClientFromKeycloak(ctx context.Context, kc *keycloakApi.Keycloak) (*keycloakClient.KeycloakClient, error)
 	CreateKeycloakClientFromClusterKeycloak(ctx context.Context, clusterKeycloak *keycloakAlpha.ClusterKeycloak) (*keycloakClient.KeycloakClient, error)
-	CreateKeycloakClientFromRealmRef(ctx context.Context, object ObjectWithRealmRef) (*keycloakClient.KeycloakClient, error)
+	CreateKeycloakClientFromRealmRef(ctx context.Context, object ObjectWithRealmRef) (*keycloakClient.KeycloakClient, string, error)
 	CreateKeycloakClientFromRealm(ctx context.Context, realm *keycloakApi.KeycloakRealm) (*keycloakClient.KeycloakClient, error)
 	CreateKeycloakClientFromClusterRealm(ctx context.Context, realm *keycloakAlpha.ClusterKeycloakRealm) (*keycloakClient.KeycloakClient, error)
-	GetRealmNameFromRef(ctx context.Context, object ObjectWithRealmRef) (string, error)
 }
 
 type Helper struct {
@@ -311,37 +310,6 @@ func (h *Helper) TryToDelete(ctx context.Context, obj client.Object, terminator 
 	logger.Info("terminator deleting instance done, exit")
 
 	return true, nil
-}
-
-// GetRealmNameFromRef resolves the Keycloak realm name from a RealmRef without calling the Keycloak API.
-// It reads the realm name directly from the CR spec.
-func (h *Helper) GetRealmNameFromRef(ctx context.Context, object ObjectWithRealmRef) (string, error) {
-	kind := object.GetRealmRef().Kind
-	name := object.GetRealmRef().Name
-
-	switch kind {
-	case keycloakApi.KeycloakRealmKind:
-		realm := &keycloakApi.KeycloakRealm{}
-		if err := h.client.Get(ctx, types.NamespacedName{
-			Namespace: object.GetNamespace(),
-			Name:      name,
-		}, realm); err != nil {
-			return "", fmt.Errorf("failed to get KeycloakRealm: %w", err)
-		}
-
-		return realm.Spec.RealmName, nil
-
-	case keycloakAlpha.ClusterKeycloakRealmKind:
-		clusterRealm := &keycloakAlpha.ClusterKeycloakRealm{}
-		if err := h.client.Get(ctx, types.NamespacedName{Name: name}, clusterRealm); err != nil {
-			return "", fmt.Errorf("failed to get ClusterKeycloakRealm: %w", err)
-		}
-
-		return clusterRealm.Spec.RealmName, nil
-
-	default:
-		return "", fmt.Errorf("unknown realm kind: %s", kind)
-	}
 }
 
 // PatchObject persists obj using a merge patch against original.
