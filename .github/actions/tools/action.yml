@@ -1,0 +1,51 @@
+name: Tools
+description: Restore, install and save the Makefile tools in bin/. The cache key is the tool versions only.
+inputs:
+  tools:
+    description: Makefile tool targets, separated by spaces.
+    required: true
+  go-version:
+    description: Go version used to install the tools on a cache miss.
+    default: '1.27'
+runs:
+  using: composite
+  steps:
+    - name: Cache key
+      id: key
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: |
+        set -euo pipefail
+        versions="$(make -s tools-key TOOLS="${TOOLS}")"
+        echo "key=tools-${RUNNER_OS}-${RUNNER_ARCH}-${versions}" >> "${GITHUB_OUTPUT}"
+
+    - name: Restore tools
+      id: restore
+      uses: actions/cache/restore@v6
+      with:
+        path: bin
+        key: ${{ steps.key.outputs.key }}
+
+    # Cache miss only: the tools are built with go install.
+    - name: Set up Go
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/setup-go@v7
+      with:
+        go-version: ${{ inputs.go-version }}
+        check-latest: true
+        cache: false
+
+    # Cache hit: links bin/<tool> to bin/<tool>-<version>, installs nothing.
+    - name: Install tools
+      shell: bash
+      env:
+        TOOLS: ${{ inputs.tools }}
+      run: make ${TOOLS}
+
+    - name: Save tools
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: bin
+        key: ${{ steps.key.outputs.key }}

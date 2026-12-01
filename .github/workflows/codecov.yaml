@@ -24,6 +24,12 @@ jobs:
           go-version: ${{ env.GOLANG_VERSION }}
           check-latest: true
 
+      - name: Tools
+        uses: ./.github/actions/tools
+        with:
+          tools: setup-envtest
+          go-version: ${{ env.GOLANG_VERSION }}
+
       - name: Set up Keycloak
         uses: ./.github/actions/setup-keycloak
         with:
