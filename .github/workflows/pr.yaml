@@ -54,11 +54,11 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Set up Go
-        uses: actions/setup-go@v7
+      - name: Tools
+        uses: ./.github/actions/tools
         with:
+          tools: crdoc helmdocs
           go-version: ${{ env.GOLANG_VERSION }}
-          check-latest: true
 
       - name: Validate Helm docs
         run: make validate-docs
@@ -115,6 +115,12 @@ jobs:
           go-version: ${{ env.GOLANG_VERSION }}
           check-latest: true
 
+      - name: Tools
+        uses: ./.github/actions/tools
+        with:
+          tools: golangci-lint
+          go-version: ${{ env.GOLANG_VERSION }}
+
       - name: Cache golangci-lint
         uses: actions/cache@v6
         with:
@@ -169,6 +175,12 @@ jobs:
       with:
         go-version: ${{ env.GOLANG_VERSION }}
         check-latest: true
+
+    - name: Tools
+      uses: ./.github/actions/tools
+      with:
+        tools: setup-envtest
+        go-version: ${{ env.GOLANG_VERSION }}
 
     - name: Set up Keycloak
       uses: ./.github/actions/setup-keycloak
