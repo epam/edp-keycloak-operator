@@ -66,11 +66,21 @@ A list change:
   or a retry. An operator restart is one way to trigger reconciliation and refresh `status.value`; it is not needed
   for the new list to apply.
 
-Deleting a denied resource keeps its finalizer and does not call Keycloak. A cluster-wide operator: add the namespace to
-the list first; the next reconcile deletes the Keycloak object and releases the finalizer. A namespaced operator: the
-resource keeps its finalizer until the operator runs cluster-wide or the finalizer is removed by hand. Removing the
-finalizer by hand leaves the Keycloak object in place. Adding a namespace authorizes every resource in it: its other resources resume Keycloak writes at
-their next reconcile.
+Deleting a denied resource does not call Keycloak.
+
+- Denied since creation: the resource has no finalizer and is removed at once.
+- Denied after it was allowed: the resource keeps its finalizer. A cluster-wide operator: add the namespace to the list
+  first; the next reconcile deletes the Keycloak object and releases the finalizer. A namespaced operator: the resource
+  keeps its finalizer until the operator runs cluster-wide or the finalizer is removed by hand. Removing the finalizer by
+  hand leaves the Keycloak object in place.
+
+Adding a namespace authorizes every resource in it: its other resources resume Keycloak writes at their next reconcile.
+
+Listing a namespace trusts every principal that can create the referencing resources there as an administrator of the
+realm, within the permissions of the cluster object's credential. Resources address Keycloak users and clients by name:
+a resource takes over an existing object of that name, and deleting the resource deletes it, whoever created it.
+
+Removing a namespace from the list stops new writes. Keycloak objects created before stay in place.
 
 `allowedNamespaces` does not replace RBAC. It decides which namespaces may use the cluster object, not who may create
 the referencing resources in them. Grant create and update on the namespaced kinds only to principals that may use

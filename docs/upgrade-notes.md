@@ -102,7 +102,15 @@ kubectl rollout status deployment/<name> -n <namespace>
 kubectl get deployment <name> -n <namespace> -o jsonpath='{.spec.template.spec.containers[0].image}'
 ```
 
-Deleting a resource that is denied keeps its finalizer. Cluster-wide operator: add its namespace to the list first; this authorizes every reference from that namespace. Namespaced operator: the resource keeps its finalizer until the operator runs cluster-wide or the finalizer is removed by hand. Removing the finalizer by hand leaves the Keycloak object in place.
+Deleting a denied resource does not call Keycloak. A resource denied since creation has no finalizer and is removed at once. A resource denied after it was allowed keeps its finalizer. Cluster-wide operator: add its namespace to the list first; this authorizes every reference from that namespace. Namespaced operator: the resource keeps its finalizer until the operator runs cluster-wide or the finalizer is removed by hand. Removing the finalizer by hand leaves the Keycloak object in place.
+
+`spec.allowedNamespaces` stops new writes. It does not remove Keycloak objects that resources from other namespaces created under 1.36. After the upgrade, review each realm served by a cluster object:
+
+- users with `realm-management` roles;
+- confidential clients with a service account;
+- users whose username, email or password changed without your action.
+
+Remove what you did not create.
 
 Behaviour by version pair:
 
