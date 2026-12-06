@@ -196,7 +196,6 @@ func TestReconcileKeycloakRealmRole_Reconcile(t *testing.T) {
 				realms := expectClient(h, rolesClient)
 				rolesClient.EXPECT().GetRealmRole(mock.Anything, "realm", "role").
 					Return(&keycloakapi.RoleRepresentation{Id: ptr.To("new-role-id"), Name: ptr.To("role")}, nil, nil)
-				rolesClient.EXPECT().UpdateRealmRole(mock.Anything, "realm", "role", mock.Anything).Return(nil, nil)
 				realms.EXPECT().GetRealm(mock.Anything, "realm").
 					Return(&keycloakapi.RealmRepresentation{
 						DefaultRole: &keycloakapi.RoleRepresentation{Name: ptr.To("default-roles-realm")},

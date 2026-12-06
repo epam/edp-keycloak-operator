@@ -3,11 +3,14 @@ package chain
 import (
 	"context"
 	"fmt"
+	"maps"
 
+	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
+	"github.com/epam/edp-keycloak-operator/pkg/maputil"
 )
 
 type CreateOrUpdateRole struct {
@@ -53,7 +56,7 @@ func (h *CreateOrUpdateRole) Serve(
 		if err != nil {
 			return fmt.Errorf("failed to get created realm role: %w", err)
 		}
-	} else {
+	} else if !realmRoleMatchesSpec(existingRole, &spec) {
 		existingRole.Description = &desc
 		existingRole.Composite = &isComposite
 		existingRole.Attributes = &attrs
@@ -61,6 +64,8 @@ func (h *CreateOrUpdateRole) Serve(
 		if _, err = rolesClient.UpdateRealmRole(ctx, realmName, spec.Name, *existingRole); err != nil {
 			return fmt.Errorf("failed to update realm role: %w", err)
 		}
+
+		log.Info("Realm role updated")
 	}
 
 	// MakeDefault maps RoleID as a composite, and Keycloak resolves a composite by id alone.
@@ -75,4 +80,31 @@ func (h *CreateOrUpdateRole) Serve(
 	log.Info("Realm role has been synced")
 
 	return nil
+}
+
+// realmRoleMatchesSpec reports whether existing holds the description and attributes the update writes.
+// Keycloak ignores composite on update; SyncComposites owns composites. Nil spec attributes are not managed:
+// the update sends null.
+func realmRoleMatchesSpec(existing *keycloakapi.RoleRepresentation, spec *keycloakApi.KeycloakRealmRoleSpec) bool {
+	if ptr.Deref(existing.Description, "") != spec.Description {
+		return false
+	}
+
+	return spec.Attributes == nil || realmRoleAttributesMatch(ptr.Deref(existing.Attributes, nil), spec.Attributes)
+}
+
+// realmRoleAttributesMatch compares key sets and per-key value multisets.
+// A key without values equals an absent key: Keycloak stores one row per value.
+// Same rule as groupAttributesMatch in the keycloakrealmgroup chain: change both together.
+func realmRoleAttributesMatch(existing, desired map[string][]string) bool {
+	have, want := storedAttributes(existing), storedAttributes(desired)
+
+	return len(have) == len(want) && maputil.ContainsSubsetMulti(have, want)
+}
+
+func storedAttributes(m map[string][]string) map[string][]string {
+	out := maps.Clone(m)
+	maps.DeleteFunc(out, func(_ string, v []string) bool { return len(v) == 0 })
+
+	return out
 }
