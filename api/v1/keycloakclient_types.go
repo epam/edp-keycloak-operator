@@ -98,6 +98,9 @@ type KeycloakClientSpec struct {
 	ClientRolesV2 []ClientRole `json:"clientRolesV2,omitempty"`
 
 	// ProtocolMappers is a list of protocol mappers assigned to client.
+	// Omit the field to leave the client's protocol mappers unmanaged; set it to an empty list to
+	// remove every protocol mapper. When set, a mapper not listed is removed unless
+	// reconciliationStrategy is addOnly.
 	// +nullable
 	// +optional
 	ProtocolMappers *[]ProtocolMapper `json:"protocolMappers,omitempty"`
