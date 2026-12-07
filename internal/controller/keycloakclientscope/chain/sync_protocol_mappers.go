@@ -30,6 +30,13 @@ func (h *SyncProtocolMappers) Serve(
 	log := ctrl.LoggerFrom(ctx)
 	log.Info("Syncing protocol mappers for client scope")
 
+	// nil: field omitted, not managed. Empty non-nil: managed; unlisted mappers are removed.
+	if scope.Spec.ProtocolMappers == nil {
+		log.Info("Protocol mappers are not managed by the resource, skipping")
+
+		return nil
+	}
+
 	scopesClient := h.kClient.ClientScopes
 	scopeID := scope.Status.ID
 
@@ -48,7 +55,7 @@ func (h *SyncProtocolMappers) Serve(
 
 	forceUpdate := helper.SpecChanged(scope.Generation, scope.Status.ObservedGeneration)
 
-	for _, specMapper := range scope.Spec.ProtocolMappers {
+	for _, specMapper := range *scope.Spec.ProtocolMappers {
 		desired := convertProtocolMapper(specMapper)
 
 		existing, exists := existingByName[specMapper.Name]
@@ -73,7 +80,7 @@ func (h *SyncProtocolMappers) Serve(
 		}
 	}
 
-	// Only mappers removed from the spec are deleted.
+	// Delete every live mapper the spec does not list.
 	for name, mapper := range existingByName {
 		if mapper.Id == nil {
 			continue

@@ -112,7 +112,7 @@ var _ = Describe("KeycloakClientScope idempotent reconcile", Ordered, func() {
 					"gui.order":              "",
 					"consent.screen.text":    " ",
 				},
-				ProtocolMappers: []keycloakApi.ProtocolMapper{
+				ProtocolMappers: &[]keycloakApi.ProtocolMapper{
 					mapper("pm-a", "claim-a"),
 					mapper("pm-b", "claim-b"),
 					mapper("pm-c", "claim-c"),
@@ -179,7 +179,7 @@ var _ = Describe("KeycloakClientScope idempotent reconcile", Ordered, func() {
 		before := mapperIDsByName()
 
 		updateSpec(func(cr *keycloakApi.KeycloakClientScope) {
-			cr.Spec.ProtocolMappers[0].Config["claim.value"] = "v2"
+			(*cr.Spec.ProtocolMappers)[0].Config["claim.value"] = "v2"
 		})
 		waitReady()
 
@@ -207,13 +207,13 @@ var _ = Describe("KeycloakClientScope idempotent reconcile", Ordered, func() {
 		before := mapperIDsByName()
 
 		updateSpec(func(cr *keycloakApi.KeycloakClientScope) {
-			kept := make([]keycloakApi.ProtocolMapper, 0, len(cr.Spec.ProtocolMappers))
-			for _, m := range cr.Spec.ProtocolMappers {
+			kept := make([]keycloakApi.ProtocolMapper, 0, len(*cr.Spec.ProtocolMappers))
+			for _, m := range *cr.Spec.ProtocolMappers {
 				if m.Name != "pm-c" {
 					kept = append(kept, m)
 				}
 			}
-			cr.Spec.ProtocolMappers = kept
+			cr.Spec.ProtocolMappers = &kept
 		})
 		waitReady()
 

@@ -48,9 +48,11 @@ type KeycloakClientScopeSpec struct {
 	Type string `json:"type"`
 
 	// ProtocolMappers is a list of protocol mappers assigned to client scope.
+	// Omit the field or set it to null to leave the client scope's protocol mappers unmanaged; set it to an
+	// empty list to remove every protocol mapper. When set, a mapper not listed is removed.
 	// +nullable
 	// +optional
-	ProtocolMappers []ProtocolMapper `json:"protocolMappers,omitempty"`
+	ProtocolMappers *[]ProtocolMapper `json:"protocolMappers,omitempty"`
 }
 
 // KeycloakClientScopeStatus defines the observed state of KeycloakClientScope.

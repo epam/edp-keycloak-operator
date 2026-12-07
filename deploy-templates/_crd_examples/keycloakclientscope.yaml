@@ -10,6 +10,12 @@ spec:
   description: "Group Membership"
   type: default
   protocol: openid-connect
+  # protocolMappers has three states.
+  #   omitted or null  the operator does not manage the mappers; Keycloak keeps what it has
+  #   []               the operator manages the mappers and removes every one
+  #   [a, b]           the operator manages the mappers; exactly a and b remain
+  # Helm: write [] in values.yaml or pass --set-json 'protocolMappers=[]';
+  # a {{ if }} guard drops [] entirely.
   protocolMappers:
     - name: groups
       protocol: openid-connect
