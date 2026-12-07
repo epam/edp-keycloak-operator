@@ -177,7 +177,7 @@ var _ = Describe("KeycloakClient Webhook", func() {
 			Expect(createdClient.Spec.WebOrigins).Should(Equal(ptr.To(customOrigins)))
 		})
 
-		It("Should keep explicit empty WebOrigins and RedirectUris on create and across a full-object Update", func() {
+		It("Should keep explicit empty list fields on create and across a full-object Update", func() {
 			keycloakClient = &keycloakApi.KeycloakClient{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      "test-client-empty-lists",
@@ -189,9 +189,11 @@ var _ = Describe("KeycloakClient Webhook", func() {
 						Kind: keycloakApi.KeycloakRealmKind,
 						Name: testRealmName,
 					},
-					WebUrl:       testWebUrl,
-					WebOrigins:   ptr.To([]string{}),
-					RedirectUris: ptr.To([]string{}),
+					WebUrl:               testWebUrl,
+					WebOrigins:           ptr.To([]string{}),
+					RedirectUris:         ptr.To([]string{}),
+					DefaultClientScopes:  ptr.To([]string{}),
+					OptionalClientScopes: ptr.To([]string{}),
 				},
 			}
 
@@ -203,6 +205,8 @@ var _ = Describe("KeycloakClient Webhook", func() {
 
 			Expect(createdClient.Spec.WebOrigins).Should(Equal(ptr.To([]string{})))
 			Expect(createdClient.Spec.RedirectUris).Should(Equal(ptr.To([]string{})))
+			Expect(createdClient.Spec.DefaultClientScopes).Should(Equal(ptr.To([]string{})))
+			Expect(createdClient.Spec.OptionalClientScopes).Should(Equal(ptr.To([]string{})))
 
 			createdClient.Spec.Secret = "$client-secret:secretKey"
 			Expect(k8sClient.Update(ctx, createdClient)).Should(Succeed())
@@ -214,6 +218,8 @@ var _ = Describe("KeycloakClient Webhook", func() {
 			Expect(updatedClient.Spec.Secret).Should(Equal("$client-secret:secretKey"))
 			Expect(updatedClient.Spec.WebOrigins).Should(Equal(ptr.To([]string{})))
 			Expect(updatedClient.Spec.RedirectUris).Should(Equal(ptr.To([]string{})))
+			Expect(updatedClient.Spec.DefaultClientScopes).Should(Equal(ptr.To([]string{})))
+			Expect(updatedClient.Spec.OptionalClientScopes).Should(Equal(ptr.To([]string{})))
 		})
 
 		It("Should migrate ClientRoles to ClientRolesV2", func() {

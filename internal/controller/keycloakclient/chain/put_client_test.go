@@ -1351,11 +1351,13 @@ func TestPutClient_Serve_KeepsExplicitEmptyListsAcrossSpecUpdate(t *testing.T) {
 							Namespace: testClientNamespace,
 						},
 						Spec: keycloakApi.KeycloakClientSpec{
-							ClientId:     testClientID,
-							Secret:       tt.secret,
-							WebUrl:       "https://example.com",
-							RedirectUris: ptr.To([]string{}),
-							WebOrigins:   ptr.To([]string{}),
+							ClientId:             testClientID,
+							Secret:               tt.secret,
+							WebUrl:               "https://example.com",
+							RedirectUris:         ptr.To([]string{}),
+							WebOrigins:           ptr.To([]string{}),
+							DefaultClientScopes:  ptr.To([]string{}),
+							OptionalClientScopes: ptr.To([]string{}),
 						},
 					},
 				).
@@ -1398,6 +1400,8 @@ func TestPutClient_Serve_KeepsExplicitEmptyListsAcrossSpecUpdate(t *testing.T) {
 			require.Equal(t, tt.wantSecret, stored.Spec.Secret)
 			require.Equal(t, ptr.To([]string{}), stored.Spec.RedirectUris)
 			require.Equal(t, ptr.To([]string{}), stored.Spec.WebOrigins)
+			require.Equal(t, ptr.To([]string{}), stored.Spec.DefaultClientScopes)
+			require.Equal(t, ptr.To([]string{}), stored.Spec.OptionalClientScopes)
 		})
 	}
 }

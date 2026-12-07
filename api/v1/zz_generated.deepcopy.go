@@ -695,13 +695,21 @@ func (in *KeycloakClientSpec) DeepCopyInto(out *KeycloakClientSpec) {
 	}
 	if in.DefaultClientScopes != nil {
 		in, out := &in.DefaultClientScopes, &out.DefaultClientScopes
-		*out = make([]string, len(*in))
-		copy(*out, *in)
+		*out = new([]string)
+		if **in != nil {
+			in, out := *in, *out
+			*out = make([]string, len(*in))
+			copy(*out, *in)
+		}
 	}
 	if in.OptionalClientScopes != nil {
 		in, out := &in.OptionalClientScopes, &out.OptionalClientScopes
-		*out = make([]string, len(*in))
-		copy(*out, *in)
+		*out = new([]string)
+		if **in != nil {
+			in, out := *in, *out
+			*out = make([]string, len(*in))
+			copy(*out, *in)
+		}
 	}
 	if in.RedirectUris != nil {
 		in, out := &in.RedirectUris, &out.RedirectUris

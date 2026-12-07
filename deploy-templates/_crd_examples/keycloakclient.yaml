@@ -26,6 +26,25 @@ spec:
     - /url2/*
   webOrigins:
     - https://argocd.example.com
+  # defaultClientScopes and optionalClientScopes have three states.
+  #   omitted    not managed; Keycloak keeps what it has, including the realm default
+  #              and optional scopes it links at creation
+  #   []         every scope of that type is unlinked (full)
+  #   [a, b]     exactly a and b (full); addOnly links and never unlinks
+  # A name goes in one list only.
+  defaultClientScopes:
+    - acr
+    - basic
+    - email
+    - profile
+    - roles
+    - web-origins
+  optionalClientScopes:
+    - address
+    - microprofile-jwt
+    - offline_access
+    - organization
+    - phone
   advancedSettings:
     accessTokenLifespan: 300  # Override realm default (seconds)
   clientRolesV2:
@@ -67,6 +86,15 @@ spec:
   webUrl: https://example.com
   directAccess: true
   authorizationServicesEnabled: true
+  # A service-account client lists service_account; full mode unlinks it otherwise.
+  defaultClientScopes:
+    - acr
+    - basic
+    - email
+    - profile
+    - roles
+    - service_account
+    - web-origins
   serviceAccount:
     enabled: true
     # realmRoles and clientRoles[].roles have three states.

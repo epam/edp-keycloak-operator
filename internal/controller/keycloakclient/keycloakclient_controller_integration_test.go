@@ -616,8 +616,8 @@ var _ = Describe("KeycloakClient controller", Ordered, func() {
 				},
 				Public:               true,
 				Secret:               secretref.GenerateSecretRef(clientSecret.Name, "secretKey"),
-				DefaultClientScopes:  []string{"email"},
-				OptionalClientScopes: []string{"phone"},
+				DefaultClientScopes:  ptr.To([]string{"email"}),
+				OptionalClientScopes: ptr.To([]string{"phone"}),
 			},
 		}
 		Expect(k8sClient.Create(ctx, keycloakClient)).Should(Succeed())
@@ -640,31 +640,16 @@ var _ = Describe("KeycloakClient controller", Ordered, func() {
 
 		clientUUID := *existingClient.Id
 
-		By("Checking default client scopes")
-		defaultScopes, _, err := keycloakAdmin.Clients.GetDefaultClientScopes(ctx, KeycloakRealmCR, clientUUID)
-		Expect(err).ShouldNot(HaveOccurred())
+		By("Checking that the client keeps exactly the listed client scopes")
+		Eventually(func(g Gomega) {
+			defaultScopes, _, err := keycloakAdmin.Clients.GetDefaultClientScopes(ctx, KeycloakRealmCR, clientUUID)
+			g.Expect(err).ShouldNot(HaveOccurred())
+			g.Expect(clientScopeNames(defaultScopes)).Should(ConsistOf("email"))
 
-		defaultScopeNames := make([]string, 0, len(defaultScopes))
-		for _, s := range defaultScopes {
-			if s.Name != nil {
-				defaultScopeNames = append(defaultScopeNames, *s.Name)
-			}
-		}
-
-		Expect(defaultScopeNames).Should(ContainElement("email"))
-
-		By("Checking optional client scopes")
-		optionalScopes, _, err := keycloakAdmin.Clients.GetOptionalClientScopes(ctx, KeycloakRealmCR, clientUUID)
-		Expect(err).ShouldNot(HaveOccurred())
-
-		optionalScopeNames := make([]string, 0, len(optionalScopes))
-		for _, s := range optionalScopes {
-			if s.Name != nil {
-				optionalScopeNames = append(optionalScopeNames, *s.Name)
-			}
-		}
-
-		Expect(optionalScopeNames).Should(ContainElement("phone"))
+			optionalScopes, _, err := keycloakAdmin.Clients.GetOptionalClientScopes(ctx, KeycloakRealmCR, clientUUID)
+			g.Expect(err).ShouldNot(HaveOccurred())
+			g.Expect(clientScopeNames(optionalScopes)).Should(ConsistOf("phone"))
+		}, timeout, interval).Should(Succeed())
 	})
 
 	It("Should create KeycloakClient with realm roles", func() {

@@ -162,6 +162,12 @@ annotations:
         secret: $client-secret-name:client-secret-key
         webUrl: https://argocd.example.com
         defaultClientScopes:
+          - acr
+          - basic
+          - email
+          - profile
+          - roles
+          - web-origins
           - argocd_groups
     - apiVersion: v1.edp.epam.com/v1
       kind: KeycloakClientScope

@@ -13,6 +13,12 @@ spec:
     kind: KeycloakRealm
   webUrl: https://argocd.example.com
   defaultClientScopes:
+    - acr
+    - basic
+    - email
+    - profile
+    - roles
+    - web-origins
     - argocd_groups
   authenticationFlowBindingOverrides:
     browser: "browser"
