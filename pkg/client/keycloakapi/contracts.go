@@ -330,6 +330,10 @@ type ClientsClient interface {
 	GetOptionalClientScopes(ctx context.Context, realm, clientUUID string) ([]ClientScopeRepresentation, *Response, error)
 	// AddOptionalClientScope assigns an optional client scope to a client.
 	AddOptionalClientScope(ctx context.Context, realm, clientUUID, scopeID string) (*Response, error)
+	// RemoveDefaultClientScope unlinks a default client scope from a client.
+	RemoveDefaultClientScope(ctx context.Context, realm, clientUUID, scopeID string) (*Response, error)
+	// RemoveOptionalClientScope unlinks an optional client scope from a client.
+	RemoveOptionalClientScope(ctx context.Context, realm, clientUUID, scopeID string) (*Response, error)
 	// GetRealmClientScopes returns all client scopes available in the realm.
 	GetRealmClientScopes(ctx context.Context, realm string) ([]ClientScopeRepresentation, *Response, error)
 	// GetServiceAccountUser returns the service account user associated with a client.

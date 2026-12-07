@@ -1192,6 +1192,120 @@ func TestClientsClient_AddOptionalClientScope(t *testing.T) {
 	require.NotNil(t, resp)
 }
 
+func TestClientsClient_RemoveDefaultClientScope(t *testing.T) {
+	t.Parallel()
+
+	testRemoveClientScope(
+		t,
+		"test-realm-cli-rmdef",
+		func(c *keycloakapi.KeycloakClient) clientScopeLinkOps {
+			return clientScopeLinkOps{
+				list:   c.Clients.GetDefaultClientScopes,
+				remove: c.Clients.RemoveDefaultClientScope,
+			}
+		},
+	)
+}
+
+func TestClientsClient_RemoveOptionalClientScope(t *testing.T) {
+	t.Parallel()
+
+	testRemoveClientScope(
+		t,
+		"test-realm-cli-rmopt",
+		func(c *keycloakapi.KeycloakClient) clientScopeLinkOps {
+			return clientScopeLinkOps{
+				list:   c.Clients.GetOptionalClientScopes,
+				remove: c.Clients.RemoveOptionalClientScope,
+			}
+		},
+	)
+}
+
+type clientScopeLinkOps struct {
+	list   func(ctx context.Context, realm, clientUUID string) ([]keycloakapi.ClientScopeRepresentation, *keycloakapi.Response, error)
+	remove func(ctx context.Context, realm, clientUUID, scopeID string) (*keycloakapi.Response, error)
+}
+
+// testRemoveClientScope unlinks the first scope Keycloak links to a new client in the given type.
+func testRemoveClientScope(
+	t *testing.T,
+	realmPrefix string,
+	ops func(c *keycloakapi.KeycloakClient) clientScopeLinkOps,
+) {
+	t.Helper()
+
+	keycloakURL := testutils.GetKeycloakURLOrSkip(t)
+
+	c, err := keycloakapi.NewKeycloakClient(
+		context.Background(),
+		keycloakURL,
+		keycloakapi.DefaultAdminClientID,
+		keycloakapi.WithPasswordGrant(keycloakapi.DefaultAdminUsername, keycloakapi.DefaultAdminPassword),
+	)
+	require.NoError(t, err)
+
+	ctx := context.Background()
+
+	realmName := testutils.UniqueName(realmPrefix)
+	enabled := true
+
+	t.Cleanup(func() {
+		_, _ = c.Realms.DeleteRealm(context.Background(), realmName)
+	})
+
+	_, err = c.Realms.CreateRealm(ctx, keycloakapi.RealmRepresentation{
+		Realm:   &realmName,
+		Enabled: &enabled,
+	})
+	require.NoError(t, err)
+
+	clientId := testutils.UniqueName("test-client-rmscope")
+	protocol := protocolOpenIDConnect
+	publicClient := true
+
+	resp, err := c.Clients.CreateClient(ctx, realmName, keycloakapi.ClientRepresentation{
+		ClientId:     &clientId,
+		Protocol:     &protocol,
+		PublicClient: &publicClient,
+	})
+	require.NoError(t, err)
+
+	clientUUID := keycloakapi.GetResourceIDFromResponse(resp)
+	require.NotEmpty(t, clientUUID)
+
+	linkOps := ops(c)
+
+	linked, _, err := linkOps.list(ctx, realmName, clientUUID)
+	require.NoError(t, err)
+	require.NotEmpty(t, linked, "a new client links realm scopes of this type")
+	require.NotNil(t, linked[0].Id)
+
+	removedID := *linked[0].Id
+
+	resp, err = linkOps.remove(ctx, realmName, clientUUID, removedID)
+	require.NoError(t, err)
+	require.NotNil(t, resp)
+
+	after, _, err := linkOps.list(ctx, realmName, clientUUID)
+	require.NoError(t, err)
+
+	for _, s := range after {
+		require.NotNil(t, s.Id)
+		require.NotEqual(t, removedID, *s.Id, "scope is still linked after removal")
+	}
+
+	require.Len(t, after, len(linked)-1)
+
+	// Keycloak answers an unlinked scope with 2xx or 404 depending on the version.
+	_, err = linkOps.remove(ctx, realmName, clientUUID, removedID)
+	require.True(t, err == nil || keycloakapi.IsNotFound(err), "unexpected error: %v", err)
+
+	_, err = linkOps.remove(ctx, realmName, clientUUID, "00000000-0000-0000-0000-000000000000")
+	require.Error(t, err)
+	require.True(t, keycloakapi.IsNotFound(err), "unexpected error: %v", err)
+}
+
 func TestClientsClient_CreateClientRole_Conflict(t *testing.T) {
 	keycloakURL := testutils.GetKeycloakURLOrSkip(t)
 	t.Parallel()
