@@ -8572,7 +8572,9 @@ to remove every membership.<br/>
         <td><b>identityProviders</b></td>
         <td>[]string</td>
         <td>
-          IdentityProviders is a list of identity providers aliases linked to the user.<br/>
+          IdentityProviders is a list of identity providers aliases linked to the user.
+Omit the field to leave the links unmanaged. Set it to an empty list to unlink every identity provider.
+With reconciliationStrategy addOnly, the listed providers are linked and no link is removed.<br/>
         </td>
         <td>false</td>
       </tr><tr>

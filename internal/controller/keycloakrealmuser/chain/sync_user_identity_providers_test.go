@@ -111,6 +111,96 @@ func TestSyncUserIdentityProviders_Serve(t *testing.T) {
 			wantErr: require.NoError,
 		},
 		{
+			name: "addOnly - keeps an unlisted linked provider",
+			user: &keycloakApi.KeycloakRealmUser{
+				ObjectMeta: metav1.ObjectMeta{Name: "u", Namespace: defaultNamespace},
+				Spec: keycloakApi.KeycloakRealmUserSpec{
+					Username:               testUsername,
+					ReconciliationStrategy: keycloakApi.ReconciliationStrategyAddOnly,
+					IdentityProviders:      &[]string{"google"},
+				},
+			},
+			userCtx: &UserContext{UserID: "user-ao1"},
+			mockSetup: func(u *v2mocks.MockUsersClient, idp *v2mocks.MockIdentityProvidersClient) {
+				u.EXPECT().GetUserFederatedIdentities(context.Background(), "test-realm", "user-ao1").
+					Return([]keycloakapi.FederatedIdentityRepresentation{
+						{IdentityProvider: ptr.To("google")},
+						{IdentityProvider: ptr.To("github")},
+					}, nil, nil)
+			},
+			wantErr: require.NoError,
+		},
+		{
+			name: "addOnly - links a listed provider and keeps an unlisted one",
+			user: &keycloakApi.KeycloakRealmUser{
+				ObjectMeta: metav1.ObjectMeta{Name: "u", Namespace: defaultNamespace},
+				Spec: keycloakApi.KeycloakRealmUserSpec{
+					Username:               testUsername,
+					ReconciliationStrategy: keycloakApi.ReconciliationStrategyAddOnly,
+					IdentityProviders:      &[]string{"google"},
+				},
+			},
+			userCtx: &UserContext{UserID: "user-ao2"},
+			mockSetup: func(u *v2mocks.MockUsersClient, idp *v2mocks.MockIdentityProvidersClient) {
+				u.EXPECT().GetUserFederatedIdentities(context.Background(), "test-realm", "user-ao2").
+					Return([]keycloakapi.FederatedIdentityRepresentation{
+						{IdentityProvider: ptr.To("github")},
+					}, nil, nil)
+				idp.EXPECT().GetIdentityProvider(context.Background(), "test-realm", "google").
+					Return(&keycloakapi.IdentityProviderRepresentation{}, &keycloakapi.Response{
+						HTTPResponse: &http.Response{StatusCode: http.StatusOK},
+					}, nil)
+				u.EXPECT().CreateUserFederatedIdentity(
+					context.Background(),
+					"test-realm",
+					"user-ao2",
+					"google",
+					keycloakapi.FederatedIdentityRepresentation{
+						IdentityProvider: ptr.To("google"),
+						UserId:           ptr.To("user-ao2"),
+						UserName:         ptr.To(testUsername),
+					},
+				).Return(nil, nil)
+			},
+			wantErr: require.NoError,
+		},
+		{
+			name: "addOnly - empty list makes no call",
+			user: &keycloakApi.KeycloakRealmUser{
+				ObjectMeta: metav1.ObjectMeta{Name: "u", Namespace: defaultNamespace},
+				Spec: keycloakApi.KeycloakRealmUserSpec{
+					Username:               testUsername,
+					ReconciliationStrategy: keycloakApi.ReconciliationStrategyAddOnly,
+					IdentityProviders:      &[]string{},
+				},
+			},
+			userCtx:   &UserContext{UserID: "user-ao3"},
+			mockSetup: func(u *v2mocks.MockUsersClient, idp *v2mocks.MockIdentityProvidersClient) {},
+			wantErr:   require.NoError,
+		},
+		{
+			name: "full - unlinks an unlisted provider",
+			user: &keycloakApi.KeycloakRealmUser{
+				ObjectMeta: metav1.ObjectMeta{Name: "u", Namespace: defaultNamespace},
+				Spec: keycloakApi.KeycloakRealmUserSpec{
+					Username:               testUsername,
+					ReconciliationStrategy: keycloakApi.ReconciliationStrategyFull,
+					IdentityProviders:      &[]string{"google"},
+				},
+			},
+			userCtx: &UserContext{UserID: "user-full1"},
+			mockSetup: func(u *v2mocks.MockUsersClient, idp *v2mocks.MockIdentityProvidersClient) {
+				u.EXPECT().GetUserFederatedIdentities(context.Background(), "test-realm", "user-full1").
+					Return([]keycloakapi.FederatedIdentityRepresentation{
+						{IdentityProvider: ptr.To("google")},
+						{IdentityProvider: ptr.To("github")},
+					}, nil, nil)
+				u.EXPECT().DeleteUserFederatedIdentity(context.Background(), "test-realm", "user-full1", "github").
+					Return(nil, nil)
+			},
+			wantErr: require.NoError,
+		},
+		{
 			name: "error - GetUserFederatedIdentities fails",
 			user: &keycloakApi.KeycloakRealmUser{
 				ObjectMeta: metav1.ObjectMeta{Name: "u", Namespace: defaultNamespace},

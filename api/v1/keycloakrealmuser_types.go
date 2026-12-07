@@ -109,6 +109,8 @@ type KeycloakRealmUserSpec struct {
 	PasswordSecret *PasswordSecret `json:"passwordSecret,omitempty"`
 
 	// IdentityProviders is a list of identity providers aliases linked to the user.
+	// Omit the field to leave the links unmanaged. Set it to an empty list to unlink every identity provider.
+	// With reconciliationStrategy addOnly, the listed providers are linked and no link is removed.
 	// +nullable
 	// +optional
 	IdentityProviders *[]string `json:"identityProviders,omitempty"`
