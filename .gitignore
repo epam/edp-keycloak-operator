@@ -79,5 +79,6 @@ tags
 /.idea/
 kubeconfig
 
-# lane skill items (.claude/skills/lane)
+# lane skill: item work dirs and item worktrees (.claude/skills/lane)
 .work/
+.claude/worktrees/

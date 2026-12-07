@@ -3,8 +3,6 @@
 state_help() {
   cat <<EOF
 lane.sh state <op> <work> ...
-  init  <work> key=value ...     create state.md (slug=, root=, work= required)
-  get   <work> <key>             print one value
   set   <work> key=value ...     update values; a value may contain spaces
   step  <work> <n> <status> [values]
                                  status: todo|doing|done|stopped|parked; values keeps the old text when omitted
@@ -13,9 +11,8 @@ lane.sh state <op> <work> ...
                                  append a row to agent-timings.md; duration_ms is a positive integer
   totals <work>                  agent-timings.md sums: one line per agent row, then agents and scripts
   scope <work> <path> ...        set scope from the artifact paths: crd when one starts with a CRD path, else code
-  show  <work>                   print state.md
 Keys: task source variant tracker slug root work src tree upstream base branch ns release scope keycloak
-      crd-lock qa-run pre-rework-head pre-fix-head approval installed agents issue pr
+      qa-run pre-rework-head pre-fix-head approval installed agents issue pr
 EOF
 }
 
@@ -23,7 +20,7 @@ state_init() {
   local dir=$1; shift
   local slug="" root="" work="" kv
   for kv in "$@"; do case "$kv" in slug=*) slug=${kv#*=};; root=*) root=${kv#*=};; work=*) work=${kv#*=};; esac; done
-  [ -n "$slug" ] && [ -n "$root" ] && [ -n "$work" ] || usage "state init <work> slug= root= work= [key=value ...]"
+  [ -n "$slug" ] && [ -n "$root" ] && [ -n "$work" ] || usage "state_init <work> slug= root= work= [key=value ...]"
   [ -f "$dir/state.md" ] && fail state "state.md exists in $dir"
   mkdir -p "$dir"
   cat >"$dir/state.md" <<EOF
@@ -45,7 +42,6 @@ ns: $slug
 release: $RELEASE_PREFIX$slug
 scope: pending
 keycloak: pending
-crd-lock: -
 qa-run: 0
 pre-rework-head: -
 pre-fix-head: -
@@ -119,11 +115,9 @@ state_scope() {
   done
   state_set scope "$scope"
   if [ "$scope" = crd ]; then
-    crd_register "$SLUG"
-    [ "$DRY" = 1 ] || state_set crd-lock registered
+    crd_register "$NS" || fail lock "label ns $NS failed; intake creates the namespace"
   else
-    crd_release "$SLUG"
-    [ "$DRY" = 1 ] || state_set crd-lock -
+    crd_release "$NS"
   fi
   say "scope: $scope"
   say "crd items: $(crd_items)"
@@ -133,19 +127,16 @@ cmd_state() {
   local op=${1:-}
   [ $# -eq 0 ] || shift
   case "$op" in
-    init) [ -n "${1:-}" ] || usage "state init <work> ..."; local d=$1; shift; state_init "$d" "$@";;
-    get) work_dir "${1:-}"; state_get "${2:?key}";;
-    set) work_dir "${1:-}"; shift; [ $# -gt 0 ] || usage "state set <work> key=value ..."
+    set) work_dir "${1:-}" --any-branch; shift; [ $# -gt 0 ] || usage "state set <work> key=value ..."
          local kv; for kv in "$@"; do state_set "${kv%%=*}" "${kv#*=}"; done; say "ok";;
-    step) work_dir "${1:-}"; state_step "${2:?n}" "${3:?status}" "${4:-}";;
-    agent) work_dir "${1:-}"; local cur; cur=$(state_get agents); [ "$cur" != - ] || cur=""
+    step) work_dir "${1:-}" --any-branch; state_step "${2:?n}" "${3:?status}" "${4:-}";;
+    agent) work_dir "${1:-}" --any-branch; local cur; cur=$(state_get agents); [ "$cur" != - ] || cur=""
            state_set agents "${cur:+$cur, }${2:?role=id}"; say "ok";;
-    ledger) work_dir "${1:-}"; shift; [ $# -eq 6 ] || usage "state ledger <work> <step> <role> <model> <duration_ms> <tool_uses> <tokens>"
+    ledger) work_dir "${1:-}" --any-branch; shift; [ $# -eq 6 ] || usage "state ledger <work> <step> <role> <model> <duration_ms> <tool_uses> <tokens>"
             case "$4" in ''|0|*[!0-9]*) fail state "ledger: duration_ms must be a positive integer; no placeholder rows";; esac
             ledger_row "$@"; say "ok";;
-    totals) work_dir "${1:-}"; state_totals;;
-    scope) work_dir "${1:-}"; shift; [ $# -gt 0 ] || usage "state scope <work> <path> ..."; state_scope "$@";;
-    show) work_dir "${1:-}"; cat "$WORK/state.md";;
+    totals) work_dir "${1:-}" --any-branch; state_totals;;
+    scope) work_dir "${1:-}" --any-branch; shift; [ $# -gt 0 ] || usage "state scope <work> <path> ..."; state_scope "$@";;
     -h|--help|help|"") state_help;;
     *) usage "unknown state op: $op";;
   esac

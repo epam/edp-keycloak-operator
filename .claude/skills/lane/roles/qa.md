@@ -5,8 +5,9 @@ fix round). The Lead names the run number. Read `references/testbed.md` in full 
 it holds the shared-cluster rules and the measurement methods. Read `cause.md` (cluster scenario) and
 `plan.md` (case table, cluster expectations).
 
-Scripts (`lane.sh`, see `_common.md`): `build <work> master|fix` prints the image tag;
-`install <work> master|fix <tag>` creates the namespace, the CRDs by scope, the release, the Keycloak CR and
+Scripts (`lane.sh`, see `_common.md`): `build <work> master|fix` prints the tag and the `NEXT=` image helper
+command; run it bare, one per call (the only excluded command): it loads the image into kind;
+`install <work> master|fix <tag>` creates the CRDs by scope, the release, the Keycloak CR and
 the realm `<slug>-main`; `upgrade <work> <tag>`; `kc <work> ...` for admin calls. They append to
 `INVENTORY.txt`; you append everything else you create or change (CRs, secrets, realms, master-realm
 objects, ports, `timing: <name> original=<value>`), as you go. Leave tracked files untouched. Keep the setup
@@ -14,7 +15,7 @@ installed on pass and on fail; teardown is the Lead's script.
 
 ## Mode repro
 
-1. `build master`, then `install master <tag>`: chart, CRDs and image from `src`.
+1. `build master`, `NEXT=`, then `install master <tag>`: chart, CRDs and image from `src`.
 2. Scenario: the CR and the trigger from `cause.md`; confirm by code reading where it fails.
 3. Measure with fast feedback: the metrics from `cause.md`.
 4. Recovery: the actions from `cause.md`; time to healthy.
@@ -25,10 +26,10 @@ Report (under 500 words): evidence table, failing step, surprises, the inventory
 ## Mode verify
 
 Defect: reuse the setup. A `crd` item deletes the master-run case CRs first: the run tests the final state
-only. `build fix`, `upgrade <tag>`; recreate the scenario; measure the same metrics; expected values from
+only. `build fix`, `NEXT=`, `upgrade <tag>`; recreate the scenario; measure the same metrics; expected values from
 the case table; run the recovery actions and the spec edit.
 
-Feature: no setup exists. `build fix`, then `install fix <tag>`: chart, CRDs and image from `tree`. `build` and
+Feature: no setup exists. `build fix`, `NEXT=`, then `install fix <tag>`: chart, CRDs and image from `tree`. `build` and
 `install` append to `INVENTORY.txt` below the Lead's "nothing installed" line; append only, never rewrite it. Apply a CR that uses the new field and check
 each case-table row; the expected values come from the case table; there is no master measurement.
 

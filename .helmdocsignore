@@ -1,0 +1,3 @@
+# lane skill: item work dirs and item worktrees hold copies of the chart.
+.work/
+.claude/worktrees/

@@ -27,14 +27,16 @@ fix(keycloakclient): skip the client update when Keycloak matches the spec
 
 ## Procedure (Lead)
 
-1. Read the diff: `git -C <tree> diff -- <paths>` (unstaged) or `git -C <tree> diff --cached`.
+1. Read the diff: `git -C <tree> diff -- <paths>`.
 2. Write the message to `<work>/commit-msg.txt` with the Write tool, from the rules above.
 3. `lane.sh msgcheck <work>/commit-msg.txt` until `MSG=OK`. Cut, never add.
-4. Stage by path and commit: `git -C <tree> add <paths>`, then `git -C <tree> commit -s -F <work>/commit-msg.txt`.
-   Never `.work/`.
+4. `git -C <tree> add -- <paths>`, then `git -C <tree> commit -s -F <work>/commit-msg.txt -- <paths>`: only
+   these paths, relative to `<tree>`.
 
 **Fixup** (step 7): `git -C <tree> commit -s --fixup=<hash> -- <paths>`, no body (the squash discards it;
-the verdict table names the earlier targets). One staged index feeds several fixups.
+the verdict table names the earlier targets).
+
+**Squash** (step 7): `GIT_SEQUENCE_EDITOR=true git -C <tree> rebase -i --autosquash --autostash <base>`.
 
 **Reword** (commit-message rows, step 7): squash first. Per commit with accepted rows, write the corrected
 message from `git -C <tree> show <hash>` to `<work>/commit-msg-<n>.txt` and run `msgcheck` on it; reword in
@@ -42,13 +44,13 @@ one rebase with an `exec git commit --amend -s -F <file>` line after each pick.
 
 ## History edits
 
-- Always in `<tree>`, never with prompts: `GIT_SEQUENCE_EDITOR=<script> GIT_EDITOR=<script> git -C <tree> rebase -i`.
-  Todo lines read `pick <hash> # <subject>`: match on `# `. Use perl `s{}{}` because paths contain `/`.
-- `exec git checkout <final> -- <file> && git commit --amend --no-edit` after a pick moves a file's change
-  into that commit. Compare `HEAD^{tree}` before and after a squash: the tree QA tested must not change.
-- `git rebase -i --autosquash --autostash` runs with an unrelated dirty tracked file and restores it.
+- Always in `<tree>`, without prompts: `GIT_SEQUENCE_EDITOR=<script> GIT_EDITOR=true git -C <tree> rebase -i <base>`.
+  Todo lines read `pick <hash> <subject>`: match on the hash. `exec git checkout <final> -- <file> && git
+  commit --amend --no-edit` after a pick moves a file's change into that commit.
+- Compare `HEAD^{tree}` before and after every squash, reword or rewrite: the tree QA tested must not change.
 - Two commits touch one function: a rename found in review lands in the later commit; the body says so.
-- After splitting fixups across commits, build or vet the first commit on its own in a temporary
-  `git worktree` under `<work>`; remove it afterwards.
+- After splitting fixups across commits, vet the first commit on its own: `git -C <tree> archive -o
+  <work>/check.tar <hash>`, `mkdir <work>/check`, `tar -xf <work>/check.tar -C <work>/check`, `go -C
+  <work>/check vet ./...`; delete `<work>/check.tar` and `<work>/check` afterwards.
 - Evidence file lists use `git show --name-only`, not `--stat` (it truncates paths).
 - Name commits by subject, not hash, in messages to agents and the user: squash and reword change hashes.

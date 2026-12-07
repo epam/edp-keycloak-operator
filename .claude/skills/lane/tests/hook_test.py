@@ -14,33 +14,26 @@ from pathlib import Path
 ROOT = Path(sys.argv[1]).resolve()
 HOOK = ROOT / ".claude/hooks/lane-allow.py"
 R = str(ROOT)
-TREE = f"{R}/.work/abc/tree"
-SRC = f"{R}/.work/abc/master-src"
 SCRIPT = f"{R}/.claude/skills/lane/scripts/lane.sh"
 
 CASES = [
-    ("allow", f"bash {SCRIPT} status"),
-    ("allow", f"bash {SCRIPT} --dry-run teardown {R}/.work/abc"),
-    ("none", f"bash {SCRIPT} status; rm -rf /"),
-    ("allow", f"bash {SCRIPT} teardown {R}/.work/abc --all"),
-    ("none", f"bash {SCRIPT} teardown {R}/.work/abc --all --discard"),
-    ("none", f"bash {SCRIPT} teardown {R}/.work/abc --all\t--discard"),
-    ("none", f"bash {SCRIPT} teardown {R}/.work/abc --all \"--discard\""),
-    ("none", f"bash {SCRIPT} teardown {R}/.work/abc --all '--discard'"),
-    ("none", f"bash {SCRIPT} teardown {R}/.work/abc --all --dis''card"),
-    ("none", f"bash {SCRIPT} teardown {R}/.work/abc --all \\--discard"),
-    ("allow", f"bash {SCRIPT} intake abc fix/abc --task \"mention --discard in text\""),
-    ("allow", f"make -C {TREE} LOCALBIN={R}/bin lint-fix"),
-    ("allow", f"make -C {SRC} LOCALBIN={R}/bin golangci-lint setup-envtest"),
-    ("allow", f"make -C {R} LOCALBIN={R}/bin controller-gen"),
-    ("none", f"make -C {TREE} LOCALBIN={R}/bin e2e"),
-    ("none", f"make -C {TREE} test"),
-    ("allow", f"KUBEBUILDER_ASSETS=/x TEST_KEYCLOAK_URL=http://localhost:1 go -C {TREE} test ./internal/... -run TestX"),
-    ("allow", f"git -C {SRC} log --oneline -5"),
-    ("allow", f"git -C {R} worktree list"),
-    ("allow", f"git -C {TREE} branch --show-current"),
-    ("deny", f"git -C {TREE} push -u origin fix/abc"),
-    ("none", f"git -C {TREE} commit -s -F msg"),
+    ("none", f"bash {SCRIPT} status"),
+    ("none", f"bash {SCRIPT} teardown {R}/.work/abc"),
+    ("none", f"make -C {R} LOCALBIN={R}/bin lint-fix"),
+    ("none", f"make -C {R} LOCALBIN={R}/bin build HOST_OS=linux HOST_ARCH=amd64"),
+    ("none", f"make -C {R} LOCALBIN={R}/bin test TEST_KEYCLOAK_URL=http://localhost:8086"),
+    ("none", f"make -C {R} LOCALBIN={R}/bin install-tools"),
+    ("ask", f"make -C {R} LOCALBIN={R}/bin e2e"),
+    ("ask", f"make -C {R} delete-kind"),
+    ("ask", f"make -C {R} LOCALBIN={R}/bin build install"),
+    ("none", f"go -C {R} test ./internal/... -count=1 -v"),
+    ("none", f"git -C {R} log --oneline -5"),
+    ("deny", f"git -C {R} push -u origin fix/abc"),
+    ("deny", "git push"),
+    ("deny", f"git -C {R} -c core.hooksPath=/dev/null --no-pager push origin x"),
+    ("none", f"git -C {R} log --grep push"),
+    ("none", f'git -C {R} commit -s -m "docs: the user pushes the branch"'),
+    ("none", f"git -C {R} commit -s -F msg"),
     ("deny", "gh pr create -R epam/x --head fix/abc"),
     ("deny", "kubectl --context kind-krci delete ns abc"),
     ("deny", "kubectl --context kind-krci delete namespace abc"),
@@ -52,12 +45,12 @@ CASES = [
     ("deny", "helm uninstall x -n keycloak"),
     ("none", "helm uninstall keycloak-operator-abc -n abc"),
     ("none", "kubectl --context kind-krci -n keycloak get secret keycloak-secret -o yaml"),
-    ("allow", "date +%Y%m%d%H%M%S"),
 ]
 NO_ENV_CASES = [
     ("deny", "kubectl --context kind-krci -n abc delete keycloakrealms --all"),
     ("deny", "helm uninstall x -n abc"),
     ("none", "kubectl --context kind-krci get ns"),
+    ("none", f"make -C {R} e2e"),
 ]
 
 

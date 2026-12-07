@@ -37,7 +37,12 @@ PROMPT_TARGETS=(start-kind delete-kind e2e bundle bundle-build bundle-push docke
 CR_DELETE_ORDER=(keycloakrealmusers keycloakrealmgroups keycloakrealmroles keycloakrealmrolebatches keycloakclientscopes keycloakclients keycloakrealmidentityproviders keycloakauthflows keycloakrealmcomponents keycloakorganizations keycloakrealms keycloaks)
 
 WORK_DIR=.work
-LOCK_FILE=.work/.crd-lock
+# Namespace label of a live scope:crd item (the crd-lock), shared by every checkout.
+SCOPE_LABEL=lane/scope
+# The image helper: a copy of scripts/lane-image.sh, installed by the user; the only sandbox exclusion.
+IMAGE_HELPER=.local/bin/lane-image
+# Checkout paths the sandbox keeps read-only: a git switch or rebase that changes them fails.
+SANDBOX_RO=(.claude/skills .claude/hooks .claude/settings.json .claude/settings.local.json .vscode)
 
 # Required plugins (installed_plugins.json keys), repo skills and commands.
 DEPS_PLUGINS=(krci-godev krci-triage mattpocock-skills)

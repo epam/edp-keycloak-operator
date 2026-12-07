@@ -2,6 +2,9 @@
 # lane: the mechanical jobs of the lane skill.
 # Usage: bash lane.sh [--dry-run] <command> [args]   (`bash lane.sh help` lists the commands)
 set -euo pipefail
+# The sandbox proxy CA is in SSL_CERT_FILE. On macOS a Go program reads that file only with this setting; its
+# default comes from the program's go.mod (setup-envtest: off).
+export GODEBUG=${GODEBUG:+$GODEBUG,}x509sslcertoverrideplatform=1
 
 HERE=$(cd "$(dirname "$0")" && pwd -P)
 ROOT_DIR=$(cd "$HERE/../../../.." && pwd -P)
@@ -14,7 +17,7 @@ CMD=${1:-help}
 [ $# -eq 0 ] || shift
 
 case "$CMD" in
-  intake|status|state|lock|gate|tests|build|install|kc|teardown|rebase|msgcheck)
+  intake|status|state|lock|gate|tests|tools|build|install|kc|teardown|rebase|msgcheck)
     . "$HERE/cmd/$CMD.sh"
     "cmd_$CMD" "$@"
     ;;
@@ -24,33 +27,31 @@ case "$CMD" in
     ;;
   help|-h|--help)
     cat <<EOF
-lane.sh [--dry-run] <command> [args]      root: $ROOT_DIR
+lane.sh [--dry-run] <command> [args]      checkout: $ROOT_DIR
 
   intake <slug> <branch> [--issue N] [--waive-pr] [--adopt] [--base REF] [--source KEY] [--task TEXT]
-                                   preflight, claim .work/<slug>, worktrees, tools; prints BASE=
-  rebase <work> [--check]          fetch; rebase <tree> onto origin/master and move <src>; prints BASE= MOVED= OVERLAP=
+                                   preflight, claim .work/<slug>, item branch, <src> export, namespace; prints BASE= NEXT=
+  tools <work>                     tools in <checkout>/bin and envtest assets, from <src>
+  rebase <work> [--check]          fetch; rebase the checkout onto the upstream ref, export <src>; prints BASE= MOVED= OVERLAP=
                                    --check: replay in the object store only, no tree change; prints CLEAN= or FAIL:conflict
-  status [--source KEY]            items, files two open items change, live scope:crd items, live namespaces;
+  status [--source KEY]            items of this checkout, live scope:crd items, live item namespaces;
                                    --source prints the work dir
   msgcheck <file>                  commit message against references/git-history.md "Message"; prints MSG=OK
-  state <op> <work> ...            init | get | set | step | agent | ledger | totals | scope | show
-  lock take|release|show [slug]    live scope:crd items (information only; state scope maintains it)
+  state <op> <work> ...            set | step | agent | ledger | totals | scope
+  lock release <slug> | show       live scope:crd items (information only; state scope maintains it)
   gate <work> 3                    step 3 is complete: cause, evidence, inventory, plan sections
   tests <work> [pkg ...]           Keycloak fixture, full suite or packages, validate-docs
   build <work> master|fix [--run N]
-                                   make build, docker build, kind load, verify; prints TAG=
-  install <work> master|fix <tag>  namespace, CRDs by scope, helm install, Keycloak CR, realm <slug>-main
+                                   make build, stage the binary; prints TAG= and NEXT= (the image helper)
+  install <work> master|fix <tag>  CRDs by scope, helm install, Keycloak CR, realm <slug>-main
   upgrade <work> <tag>             helm upgrade of the item release to a fix image
   kc <work> [--master] realms | <kcadm args>
                                    kcadm in the Keycloak pod; realm args must be <slug>-*
-  teardown <work> [--all [--discard]]
-                                   remove the item from the cluster; --all also removes tree and branch
-                                   (STOP:unsaved|unpushed; --discard skips both checks)
+  teardown <work>                  remove the item from the cluster, delete <src> and <work>/image; prints NEXT= (image removal)
 
 Exit codes: 0 OK, 1 FAIL, 2 STOP (precondition), 3 usage. Logs: <work>/logs/.
-Sandbox: intake and rebase (worktree writes, gh), tests (envtest cache) and teardown (worktree removal) need it
-disabled; the others, rebase --check included, run inside it.
-A command that fails with "operation not permitted" is rerun with the sandbox disabled.
+Sandbox: every command runs inside it. The image helper ~/$IMAGE_HELPER (a copy of scripts/lane-image.sh)
+is the only excluded command: call it bare, as the NEXT= line prints it.
 EOF
     ;;
   *)

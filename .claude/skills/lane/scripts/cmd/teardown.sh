@@ -1,66 +1,26 @@
-# teardown: remove the item from the cluster and the base worktree. The namespace itself is the user's command.
+# teardown: remove the item from the cluster, delete <src> and the staged binaries. The namespace, the images
+# (image helper) and the checkout with its branch are the user's.
 # Order: CRs (the operator deletes the realms), leftover realms and master users, helm release, namespace objects,
-# cluster-scoped objects named with <ns> or <slug>, images by tag, CRDs by the shared rule, crd-lock, worktrees.
+# cluster-scoped objects named with <ns> or <slug>, CRDs by the shared rule, crd-lock, <src>, <work>/image.
 
 teardown_help() {
   cat <<EOF
-lane.sh teardown <work> [--all [--discard]]
-  Removes everything INVENTORY.txt and state.md name, except the namespace (printed as the user's command).
-  Images: every tag <slug>-* on docker and on the kind node.
-  --all also removes <tree> and <branch>. STOP:unsaved while <tree> has uncommitted or untracked files;
-  STOP:unpushed while refs/remotes/origin/<branch> does not contain the branch tip. Both checks run before
-  anything is removed. --discard skips them and forces the worktree removal; the hook leaves it to a prompt.
+lane.sh teardown <work>
+  Removes everything INVENTORY.txt and state.md name on the cluster, except the namespace, and deletes <src>
+  and <work>/image (the staged binaries).
+  Runs on any branch; afterwards intake accepts another item in this checkout.
   CRDs: a crd item restores them from <src> only when no other live item namespace exists.
-  Needs the sandbox disabled: the worktree removal writes .git/worktrees/<name> and deletes .vscode/*.json,
-  which the sandbox protects. STOP:sandbox when either is not writable; checked before anything is removed.
-  A worktree without its .git file (an interrupted removal) is deleted and its entry pruned.
+  Prints the image helper command (an excluded command) and the user's namespace command.
   Leftovers: exit 1 (FAIL:leftovers); fix the cause named in the log and rerun.
 EOF
 }
 
-# --all without --discard: STOP unless <tree> is clean and its HEAD and <branch> are contained in origin/<branch>.
-teardown_guard() {
-  local st tip head
-  if [ -d "$TREE" ]; then
-    st=$(git -C "$TREE" status --porcelain --untracked-files=all) || stop unsaved "cannot read the status of $TREE"
-    [ -z "$st" ] || stop unsaved "$TREE has uncommitted or untracked files; commit them, or rerun with --discard"
-    if head=$(git -C "$TREE" rev-parse HEAD 2>/dev/null); then
-      git -C "$ROOT" merge-base --is-ancestor "$head" "refs/remotes/origin/$BRANCH" 2>/dev/null \
-        || stop unpushed "origin/$BRANCH does not contain the HEAD of $TREE ($head); push first, or rerun with --discard"
-    fi
-  fi
-  if tip=$(git -C "$ROOT" rev-parse --verify "refs/heads/$BRANCH" 2>/dev/null); then
-    git -C "$ROOT" merge-base --is-ancestor "$tip" "refs/remotes/origin/$BRANCH" 2>/dev/null \
-      || stop unpushed "origin/$BRANCH does not contain $BRANCH ($tip); push first, or rerun with --discard"
-  fi
-}
-
-# A denied `git worktree remove` deletes part of the files before it fails: probe its write targets first.
-teardown_probe() {
-  local dir=$1 key admin p
-  [ "$DRY" != 1 ] && [ -f "$dir/.git" ] || return 0
-  read -r key admin <"$dir/.git" || return 0
-  [ "$key" = gitdir: ] || return 0
-  for p in "$admin" "$dir/.vscode"; do
-    [ -d "$p" ] || continue
-    { : >"$p/.lane-write-probe" && rm -f "$p/.lane-write-probe"; } 2>/dev/null \
-      || stop sandbox "$p is not writable; nothing removed; rerun with the sandbox disabled"
-  done
-}
-
 cmd_teardown() {
   case "${1:-}" in -h|--help) teardown_help; return 0;; esac
-  work_dir "${1:-}"; shift
-  local all=0 discard=0 a
-  for a in "$@"; do
-    case "$a" in --all) all=1;; --discard) discard=1;; *) usage "lane.sh teardown <work> [--all [--discard]]";; esac
-  done
-  [ $discard = 0 ] || [ $all = 1 ] || usage "--discard needs --all"
-  [ $all = 0 ] || [ $discard = 1 ] || teardown_guard
-  teardown_probe "$SRC"
-  [ $all = 0 ] || teardown_probe "$TREE"
+  work_dir "${1:-}" --any-branch; shift
+  [ $# -eq 0 ] || usage "lane.sh teardown <work>"
   LOG=$WORK/logs/teardown-$(ts).log; : >"$LOG"
-  local start=$SECONDS left="" removed="" kcns=$KC_NS kind name obj img r id
+  local start=$SECONDS left="" removed="" kcns=$KC_NS kind name obj r id
   [ "$KEYCLOAK" != dedicated ] || kcns=$NS
   [ -f "$INV" ] || say "note: no $INV; cluster steps use the names in state.md"
 
@@ -104,70 +64,41 @@ cmd_teardown() {
       runlog kube delete "$name" && removed="$removed $name" || left="$left $name"
     done
   done
-
-  # Images by tag prefix on both sides plus INVENTORY: a build that failed after `kind load` has no inventory row.
-  local imgs
-  imgs=$( {
-    docker image ls "$IMAGE_REPO" --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep ":$SLUG-" || true
-    docker exec "$KIND_CLUSTER-control-plane" crictl images -o json 2>/dev/null | jq -r '.images[].repoTags[]' \
-      | sed 's#^docker.io/##' | grep "^$IMAGE_REPO:$SLUG-" || true
-    [ ! -f "$INV" ] || sed -n 's/^.* image: \([^ ]*\).*/\1/p' "$INV"
-  } | sort -u )
-  for img in $imgs; do
-    if docker exec "$KIND_CLUSTER-control-plane" crictl inspecti "$img" >/dev/null 2>&1; then
-      runlog docker exec "$KIND_CLUSTER-control-plane" crictl rmi "$img" && removed="$removed node:$img" || left="$left node:$img"
-    fi
-    if docker image inspect "$img" >/dev/null 2>&1; then
-      runlog docker rmi "$img" && removed="$removed docker:$img" || left="$left docker:$img"
-    fi
-  done
   [ ! -f "$INV" ] || { grep ' timing: ' "$INV" | sed 's/^/manual restore: /' || true; }
 
   if [ "$SCOPE" = crd ]; then
     local others
     others=$(kube get ns -l "$LABEL" -o name 2>/dev/null | grep -v "^namespace/$NS\$" || true)
-    if [ -z "$others" ]; then
+    if [ ! -d "$SRC/$CRD_DIR" ]; then
+      say "crds: $SRC absent, not restored"
+    elif [ -z "$others" ]; then
       runlog kube apply --server-side --force-conflicts -f "$SRC/$CRD_DIR" && say "crds: restored from $SRC" || left="$left crds"
     else
       say "crds: left as installed; other live items: $(printf '%s ' $others)"
     fi
   fi
-  case " $(crd_items) " in
-    *" $SLUG "*)
-      crd_release "$SLUG"
-      say "crd-lock: released"
-      [ "$DRY" = 1 ] || state_set crd-lock -
+  # A failed CRD restore keeps the crd-lock and <src>: the rerun restores from <src>.
+  case "$left " in
+    *" crds "*) say "crds: restore failed; crd-lock and $SRC kept for the rerun";;
+    *)
+      case " $(crd_items) " in
+        *" $NS "*)
+          crd_release "$NS"
+          say "crd-lock: released"
+          ;;
+      esac
+      [ ! -d "$SRC" ] || { runlog rm -rf "$SRC" && removed="$removed src"; } || left="$left src"
       ;;
   esac
+  [ ! -d "$WORK/image" ] || { runlog rm -rf "$WORK/image" && removed="$removed staged-binaries"; } || left="$left image"
 
-  # A directory without its .git file, or one git no longer lists, is the remains of an interrupted removal:
-  # delete it, then prune the entry.
-  local force=""; [ $discard = 0 ] || force=--force
-  remove_worktree() {
-    local dir=$1
-    [ -d "$dir" ] || return 0
-    case "$dir" in "$WORK"/*) ;; *) left="$left outside-work:$dir"; return 0;; esac
-    if [ -f "$dir/.git" ] && git -C "$ROOT" worktree list --porcelain | grep -qxF "worktree $dir"; then
-      runlog git -C "$ROOT" worktree remove ${force:+"$force"} "$dir" && removed="$removed worktree:$dir" || left="$left worktree:$dir"
-    else
-      { runlog rm -rf "$dir" && runlog git -C "$ROOT" worktree prune; } && removed="$removed dir:$dir" || left="$left dir:$dir"
-    fi
-  }
-  remove_worktree "$SRC"
-  if [ $all = 1 ]; then
-    [ $discard = 1 ] || teardown_guard
-    remove_worktree "$TREE"
-    if [ -n "$(git -C "$ROOT" branch --list "$BRANCH")" ]; then
-      runlog git -C "$ROOT" branch -D "$BRANCH" && removed="$removed branch:$BRANCH" || left="$left branch:$BRANCH"
-    fi
-  fi
-  local suffix=""; [ $all = 0 ] || suffix=" (--all)"
-  [ "$DRY" = 1 ] || state_set installed "torn down $(utc)$suffix"
+  [ "$DRY" = 1 ] || state_set installed "torn down $(utc)"
   ledger_row "$(current_step)" "script:teardown" - $(( (SECONDS - start) * 1000 )) - -
 
   say "removed:${removed:- nothing}"
   [ -z "$left" ] || say "leftovers:$left (see $LOG)"
   say "log: $LOG"
+  say "NEXT=$HOME/$IMAGE_HELPER rm $IMAGE_REPO $SLUG $KIND_CLUSTER"
   if kube get ns "$NS" >/dev/null 2>&1; then say "user command: ! kubectl --context $CONTEXT delete ns $NS"; fi
-  [ -z "$left" ] || fail leftovers "a worktree or dir leftover with 'Operation not permitted' in the log: rerun with the sandbox disabled"
+  [ -z "$left" ] || fail leftovers "see $LOG"
 }

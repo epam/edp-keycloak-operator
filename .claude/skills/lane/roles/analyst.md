@@ -12,7 +12,7 @@ Read code, CRDs and the chart in `src`. Delegate plain lookups (greps, `git log 
    as paths such as `api/v1/ internal/controller/keycloakrealmuser/ deploy-templates/crds/`; the Lead feeds
    them to `lane.sh state scope`. `keycloak: realm-local | server-global`;
    `server-global` when the scenario needs master realm settings, server features, a Keycloak version or a restart.
-2. Defect: the code path with `file:line`; the introducing commit (`git -C <src> show <commit>^:<file>`
+2. Defect: the code path with `file:line`; the introducing commit (`git -C <root> show <commit>^:<file>`
    against the file in `src`); bug or decision, intent against effect, with reasoning.
    Feature: the unresolved code path; siblings that already do it; omission or decision; an evidence table
    from the code and the CRD schemas in `src`: where the behaviour is missing, what a user sees today
