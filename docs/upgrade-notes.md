@@ -120,6 +120,25 @@ Behaviour by version pair:
 | 1.37 | 1.36 | The API server prunes `spec.allowedNamespaces`, so every cluster object reads as unset: only the operator namespace is allowed, every other namespace is denied. A list or `[]` that you wrote is lost until the CRD is replaced. |
 | 1.36 | 1.37 | The operator ignores the field: every namespace is still allowed until the operator is upgraded. |
 
+After you upgrade:
+
+**`KeycloakClient` role composites that 1.36.x and earlier removed under `addOnly`**
+
+With `reconciliationStrategy: addOnly`, earlier releases removed composites of `spec.clientRolesV2` roles that `associatedClientRoles` did not list:
+
+- 1.33.0 to 1.36.x: for each role with a non-empty `associatedClientRoles`.
+- 1.29.0 to 1.32.x: for each role; a role with an empty or omitted `associatedClientRoles` lost all its composites.
+
+1.37.0 keeps them. The removed composites stay removed. Under `addOnly`, a name removed from `associatedClientRoles` stays a composite in Keycloak; remove it in Keycloak or use `reconciliationStrategy: full`.
+
+```sh
+kubectl get keycloakclients -A -o json | jq -r '.items[] | select(.spec.reconciliationStrategy == "addOnly") | .metadata as $m | .spec.clientRolesV2[]? | "\($m.namespace)/\($m.name) \(.name) \((.associatedClientRoles // []) | length)"'
+```
+
+Each line is `namespace/name role listed-composites`. A size of 0 matters only for an upgrade from 1.32.x or earlier.
+
+Check the composites of each listed role in Keycloak. Add the missing ones back in Keycloak. A role of the same client can also go into `associatedClientRoles`.
+
 ## From 1.35.x to 1.36.x
 
 Keycloak 26.4 to 26.8 (1.35: 26.4 to 26.7). Requires Kubernetes 1.32+ or OpenShift 4.19+; `helm upgrade` fails on older clusters.
