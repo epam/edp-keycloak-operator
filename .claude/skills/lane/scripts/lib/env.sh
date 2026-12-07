@@ -40,6 +40,6 @@ WORK_DIR=.work
 LOCK_FILE=.work/.crd-lock
 
 # Required plugins (installed_plugins.json keys), repo skills and commands.
-DEPS_PLUGINS=(krci-general krci-godev krci-triage mattpocock-skills)
+DEPS_PLUGINS=(krci-godev krci-triage mattpocock-skills)
 DEPS_SKILLS=(cr-field)
 DEPS_CMDS=(git gh kubectl helm docker kind go make jq python3 curl)

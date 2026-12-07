@@ -11,7 +11,9 @@ lane.sh teardown <work> [--all [--discard]]
   STOP:unpushed while refs/remotes/origin/<branch> does not contain the branch tip. Both checks run before
   anything is removed. --discard skips them and forces the worktree removal; the hook leaves it to a prompt.
   CRDs: a crd item restores them from <src> only when no other live item namespace exists.
-  Needs the sandbox disabled: the worktree removal deletes .vscode/*.json, which the sandbox protects.
+  Needs the sandbox disabled: the worktree removal writes .git/worktrees/<name> and deletes .vscode/*.json,
+  which the sandbox protects. STOP:sandbox when either is not writable; checked before anything is removed.
+  A worktree without its .git file (an interrupted removal) is deleted and its entry pruned.
   Leftovers: exit 1 (FAIL:leftovers); fix the cause named in the log and rerun.
 EOF
 }
@@ -33,6 +35,19 @@ teardown_guard() {
   fi
 }
 
+# A denied `git worktree remove` deletes part of the files before it fails: probe its write targets first.
+teardown_probe() {
+  local dir=$1 key admin p
+  [ "$DRY" != 1 ] && [ -f "$dir/.git" ] || return 0
+  read -r key admin <"$dir/.git" || return 0
+  [ "$key" = gitdir: ] || return 0
+  for p in "$admin" "$dir/.vscode"; do
+    [ -d "$p" ] || continue
+    { : >"$p/.lane-write-probe" && rm -f "$p/.lane-write-probe"; } 2>/dev/null \
+      || stop sandbox "$p is not writable; nothing removed; rerun with the sandbox disabled"
+  done
+}
+
 cmd_teardown() {
   case "${1:-}" in -h|--help) teardown_help; return 0;; esac
   work_dir "${1:-}"; shift
@@ -42,6 +57,8 @@ cmd_teardown() {
   done
   [ $discard = 0 ] || [ $all = 1 ] || usage "--discard needs --all"
   [ $all = 0 ] || [ $discard = 1 ] || teardown_guard
+  teardown_probe "$SRC"
+  [ $all = 0 ] || teardown_probe "$TREE"
   LOG=$WORK/logs/teardown-$(ts).log; : >"$LOG"
   local start=$SECONDS left="" removed="" kcns=$KC_NS kind name obj img r id
   [ "$KEYCLOAK" != dedicated ] || kcns=$NS
@@ -123,16 +140,17 @@ cmd_teardown() {
       ;;
   esac
 
-  # A directory git no longer lists is the remains of a denied delete: git drops the entry before the files go.
+  # A directory without its .git file, or one git no longer lists, is the remains of an interrupted removal:
+  # delete it, then prune the entry.
   local force=""; [ $discard = 0 ] || force=--force
   remove_worktree() {
     local dir=$1
     [ -d "$dir" ] || return 0
     case "$dir" in "$WORK"/*) ;; *) left="$left outside-work:$dir"; return 0;; esac
-    if git -C "$ROOT" worktree list --porcelain | grep -qxF "worktree $dir"; then
+    if [ -f "$dir/.git" ] && git -C "$ROOT" worktree list --porcelain | grep -qxF "worktree $dir"; then
       runlog git -C "$ROOT" worktree remove ${force:+"$force"} "$dir" && removed="$removed worktree:$dir" || left="$left worktree:$dir"
     else
-      runlog rm -rf "$dir" && removed="$removed dir:$dir" || left="$left dir:$dir"
+      { runlog rm -rf "$dir" && runlog git -C "$ROOT" worktree prune; } && removed="$removed dir:$dir" || left="$left dir:$dir"
     fi
   }
   remove_worktree "$SRC"

@@ -126,8 +126,11 @@ the fix, and the precise scope of each claim ("no execution write", not "no Keyc
 
 ## Base refresh and merge (step 8)
 
-Before handing over the push commands: `lane.sh rebase <work>` (sandbox disabled). `MOVED=yes` with
-`OVERLAP=0`: `lane.sh tests <work> <the branch's packages>`; with an overlap: the full suite. After any
+First `lane.sh rebase <work> --check`, inside the sandbox: `FAIL:conflict` names the first conflicting commit
+and its files while the tree is unchanged. Files in the `lane.sh status` list "changed by two or more open
+items" are the likely conflicts. Before handing over the push commands: `lane.sh rebase <work>` (sandbox
+disabled). `MOVED=yes` with `OVERLAP=0`: `lane.sh tests <work> <the branch's packages>`; with an overlap: the
+full suite. After any
 history rewrite (rebase, reword, squash) update every hash in `state.md`, the tracker and `pr-body.md`.
 
 After the PR URL: `state set pr=<url>`; tracker; the Cleanup question. When the user reports the merge:

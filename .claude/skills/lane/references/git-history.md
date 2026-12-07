@@ -1,7 +1,7 @@
 # Commits and history
 
-Every commit message except a fixup's comes from `/krci-general:commit`, called by the Lead in its own turn.
-The commit is the summary a reader of `git log` needs; the detail lives in `<work>/pr-body.md`.
+The Lead writes every commit message except a fixup's, from the rules below and the Developer's or Fixer's
+commit summary. The commit is the summary a reader of `git log` needs; the detail lives in `<work>/pr-body.md`.
 
 ## Message
 
@@ -27,19 +27,18 @@ fix(keycloakclient): skip the client update when Keycloak matches the spec
 
 ## Procedure (Lead)
 
-1. Stage by path: `git -C <tree> add <paths>`. Never `.work/`.
-2. Skill `krci-general:commit`, args: `worktree <tree>: run every git command as git -C <tree>; diff:
-   git -C <tree> diff --cached; summary: <the commit summary from the Developer or Fixer report>`.
-3. Write it to `<work>/commit-msg.txt` with the Write tool. Check it against the rules above;
-   `awk 'length > (NR == 1 ? 80 : 100)' <work>/commit-msg.txt` prints every line over its limit. Cut, never add.
-4. `git -C <tree> commit -s -F <work>/commit-msg.txt`. Skip the skill's closing offer.
+1. Read the diff: `git -C <tree> diff -- <paths>` (unstaged) or `git -C <tree> diff --cached`.
+2. Write the message to `<work>/commit-msg.txt` with the Write tool, from the rules above.
+3. `lane.sh msgcheck <work>/commit-msg.txt` until `MSG=OK`. Cut, never add.
+4. Stage by path and commit: `git -C <tree> add <paths>`, then `git -C <tree> commit -s -F <work>/commit-msg.txt`.
+   Never `.work/`.
 
-**Fixup** (step 7): `git -C <tree> commit -s --fixup=<hash> -- <paths>`, no skill call and no body (the
-squash discards it; the verdict table names the earlier targets). One staged index feeds several fixups.
+**Fixup** (step 7): `git -C <tree> commit -s --fixup=<hash> -- <paths>`, no body (the squash discards it;
+the verdict table names the earlier targets). One staged index feeds several fixups.
 
-**Reword** (commit-message rows, step 7): squash first. Per commit with accepted rows, call the skill with
-diff `git -C <tree> show <hash>` and the corrected summary; write each message to `<work>/commit-msg-<n>.txt`;
-reword in one rebase with an `exec git commit --amend -s -F <file>` line after each pick.
+**Reword** (commit-message rows, step 7): squash first. Per commit with accepted rows, write the corrected
+message from `git -C <tree> show <hash>` to `<work>/commit-msg-<n>.txt` and run `msgcheck` on it; reword in
+one rebase with an `exec git commit --amend -s -F <file>` line after each pick.
 
 ## History edits
 

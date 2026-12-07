@@ -14,7 +14,7 @@ CMD=${1:-help}
 [ $# -eq 0 ] || shift
 
 case "$CMD" in
-  intake|status|state|lock|gate|tests|build|install|kc|teardown|rebase)
+  intake|status|state|lock|gate|tests|build|install|kc|teardown|rebase|msgcheck)
     . "$HERE/cmd/$CMD.sh"
     "cmd_$CMD" "$@"
     ;;
@@ -28,8 +28,11 @@ lane.sh [--dry-run] <command> [args]      root: $ROOT_DIR
 
   intake <slug> <branch> [--issue N] [--waive-pr] [--adopt] [--base REF] [--source KEY] [--task TEXT]
                                    preflight, claim .work/<slug>, worktrees, tools; prints BASE=
-  rebase <work>                    fetch; rebase <tree> onto origin/master and move <src>; prints BASE= MOVED= OVERLAP=
-  status [--source KEY]            items, live scope:crd items, live namespaces; --source prints the work dir
+  rebase <work> [--check]          fetch; rebase <tree> onto origin/master and move <src>; prints BASE= MOVED= OVERLAP=
+                                   --check: replay in the object store only, no tree change; prints CLEAN= or FAIL:conflict
+  status [--source KEY]            items, files two open items change, live scope:crd items, live namespaces;
+                                   --source prints the work dir
+  msgcheck <file>                  commit message against references/git-history.md "Message"; prints MSG=OK
   state <op> <work> ...            init | get | set | step | agent | ledger | totals | scope | show
   lock take|release|show [slug]    live scope:crd items (information only; state scope maintains it)
   gate <work> 3                    step 3 is complete: cause, evidence, inventory, plan sections
@@ -45,8 +48,8 @@ lane.sh [--dry-run] <command> [args]      root: $ROOT_DIR
                                    (STOP:unsaved|unpushed; --discard skips both checks)
 
 Exit codes: 0 OK, 1 FAIL, 2 STOP (precondition), 3 usage. Logs: <work>/logs/.
-Sandbox: intake and rebase (SSH fetch, gh), tests (envtest cache) and teardown (worktree removal) need it
-disabled; the others run inside it.
+Sandbox: intake and rebase (worktree writes, gh), tests (envtest cache) and teardown (worktree removal) need it
+disabled; the others, rebase --check included, run inside it.
 A command that fails with "operation not permitted" is rerun with the sandbox disabled.
 EOF
     ;;
