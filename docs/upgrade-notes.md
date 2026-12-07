@@ -27,6 +27,25 @@ For each line, review the namespace; you write it in step 4.
 - A set list replaces that default: list every namespace that must keep access, the operator namespace too.
 - Granting a namespace gives every principal that can create the referencing resources there the access of the cluster object. See [security.md](security.md).
 
+**`KeycloakClient` with `defaultClientScopes` or `optionalClientScopes`**
+
+`reconciliationStrategy: full` (the default) keeps exactly the listed scopes of that type; 1.36.x only added scopes. On the first reconcile of 1.37.0:
+
+- A list that does not name a scope of that type unlinks it. This includes the scopes Keycloak links to a new client, for example on 26.8: `acr`, `basic`, `email`, `profile`, `roles`, `web-origins` (default) and `address`, `microprofile-jwt`, `offline_access`, `organization`, `phone` (optional), and `service_account` (default) of a client with `serviceAccount.enabled`.
+- `[]` unlinks every scope of that type. 1.36.x could remove a stored `[]` from the resource: also check manifests in Git and `helm template` output. An absent field leaves the scopes of that type unchanged.
+- A scope listed in one list and linked in the other type moves to the listed type in full mode when both lists are set. With the other list absent, or with `addOnly`, it stays, and the `ClientScopesSynced` message names it.
+- `reconciliationStrategy: addOnly` links the listed scopes and unlinks none, as before.
+- A name in both lists, an empty name, or a scope that does not exist in the realm fails the reconcile before any client scope change: `ClientScopesSynced` is `False`, and the later client steps (protocol mappers, service account, scope mappings, authorization, fine-grained permissions) do not run until the spec is fixed. A missing scope needs a `KeycloakClientScope`.
+
+The first command lists the clients with a list in full mode; the second lists the clients that name a scope in both lists, in either strategy.
+
+```sh
+kubectl get keycloakclients -A -o json | jq -r '.items[] | select(.spec.reconciliationStrategy != "addOnly") | select(.spec.defaultClientScopes != null or .spec.optionalClientScopes != null) | "\(.metadata.namespace)/\(.metadata.name)"'
+kubectl get keycloakclients -A -o json | jq -r '.items[] | select((.spec.defaultClientScopes // []) - ((.spec.defaultClientScopes // []) - (.spec.optionalClientScopes // [])) | length > 0) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+For each client, read its scopes in Keycloak (admin console: client, Client scopes) and edit the spec before step 5: add every scope to keep to its list (`service_account` for a service-account client), remove a name from one list, or set `reconciliationStrategy: addOnly`.
+
 **Step 2. Scale every operator release to 0**
 
 Run the scale command for every operator release on the cluster. Default `<name>`: `keycloak-operator`.
