@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
@@ -31,9 +32,10 @@ func TestPutProtocolMappers_Serve(t *testing.T) {
 	}
 
 	tests := []struct {
-		name    string
-		args    args
-		wantErr require.ErrorAssertionFunc
+		name          string
+		args          args
+		wantErr       require.ErrorAssertionFunc
+		wantCondition *metav1.Condition
 	}{
 		{
 			name: "success with protocol mappers",
@@ -153,7 +155,9 @@ func TestPutProtocolMappers_Serve(t *testing.T) {
 				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
 					clientsMock := keycloakapiMocks.NewMockClientsClient(t)
 					clientsMock.On("GetClientProtocolMappers", mock.Anything, testRealmName, "client-uuid").
-						Return([]keycloakapi.ProtocolMapperRepresentation{}, (*keycloakapi.Response)(nil), nil)
+						Return([]keycloakapi.ProtocolMapperRepresentation{
+							{Name: ptr.To("ui-mapper"), Id: ptr.To("ui-id")},
+						}, (*keycloakapi.Response)(nil), nil)
 					clientsMock.On("CreateClientProtocolMapper", mock.Anything, testRealmName, "client-uuid", mock.Anything).
 						Return((*keycloakapi.Response)(nil), nil)
 					// No DeleteClientProtocolMapper call expected (addOnly)
@@ -164,7 +168,7 @@ func TestPutProtocolMappers_Serve(t *testing.T) {
 			wantErr: require.NoError,
 		},
 		{
-			name: "success with nil protocol mappers",
+			name: "nil protocol mappers: no Keycloak call",
 			args: args{
 				keycloakClient: &keycloakApi.KeycloakClient{
 					ObjectMeta: metav1.ObjectMeta{
@@ -174,14 +178,104 @@ func TestPutProtocolMappers_Serve(t *testing.T) {
 					Spec: keycloakApi.KeycloakClientSpec{
 						ClientId:        testClientID,
 						RealmRef:        common.RealmRef{Name: testRealmName},
-						ProtocolMappers: nil, // explicitly nil
+						ProtocolMappers: nil,
+					},
+				},
+				realmName: testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					return &keycloakapi.KeycloakClient{Clients: keycloakapiMocks.NewMockClientsClient(t)}
+				},
+			},
+			wantErr: require.NoError,
+			wantCondition: &metav1.Condition{
+				Type:   ConditionProtocolMappersSynced,
+				Status: metav1.ConditionTrue,
+				Reason: ReasonProtocolMappersSynced,
+			},
+		},
+		{
+			name: "nil protocol mappers with addOnly: no Keycloak call",
+			args: args{
+				keycloakClient: &keycloakApi.KeycloakClient{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      testClientName,
+						Namespace: testClientNamespace,
+					},
+					Spec: keycloakApi.KeycloakClientSpec{
+						ClientId:               testClientID,
+						RealmRef:               common.RealmRef{Name: testRealmName},
+						ReconciliationStrategy: keycloakApi.ReconciliationStrategyAddOnly,
+						ProtocolMappers:        nil,
+					},
+				},
+				realmName: testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					return &keycloakapi.KeycloakClient{Clients: keycloakapiMocks.NewMockClientsClient(t)}
+				},
+			},
+			wantErr: require.NoError,
+			wantCondition: &metav1.Condition{
+				Type:   ConditionProtocolMappersSynced,
+				Status: metav1.ConditionTrue,
+				Reason: ReasonProtocolMappersSynced,
+			},
+		},
+		{
+			name: "empty protocol mappers slice deletes every live mapper",
+			args: args{
+				keycloakClient: &keycloakApi.KeycloakClient{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      testClientName,
+						Namespace: testClientNamespace,
+					},
+					Spec: keycloakApi.KeycloakClientSpec{
+						ClientId:        testClientID,
+						RealmRef:        common.RealmRef{Name: testRealmName},
+						ProtocolMappers: &[]keycloakApi.ProtocolMapper{},
 					},
 				},
 				realmName: testRealmName,
 				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
 					clientsMock := keycloakapiMocks.NewMockClientsClient(t)
 					clientsMock.On("GetClientProtocolMappers", mock.Anything, testRealmName, "client-uuid").
-						Return([]keycloakapi.ProtocolMapperRepresentation{}, (*keycloakapi.Response)(nil), nil)
+						Return([]keycloakapi.ProtocolMapperRepresentation{
+							{Name: ptr.To("ui-mapper"), Id: ptr.To("ui-id")},
+						}, (*keycloakapi.Response)(nil), nil)
+					clientsMock.On("DeleteClientProtocolMapper", mock.Anything, testRealmName, "client-uuid", "ui-id").
+						Return((*keycloakapi.Response)(nil), nil).Once()
+
+					return &keycloakapi.KeycloakClient{Clients: clientsMock}
+				},
+			},
+			wantErr: require.NoError,
+			wantCondition: &metav1.Condition{
+				Type:   ConditionProtocolMappersSynced,
+				Status: metav1.ConditionTrue,
+				Reason: ReasonProtocolMappersSynced,
+			},
+		},
+		{
+			name: "empty protocol mappers slice with addOnly keeps live mappers",
+			args: args{
+				keycloakClient: &keycloakApi.KeycloakClient{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      testClientName,
+						Namespace: testClientNamespace,
+					},
+					Spec: keycloakApi.KeycloakClientSpec{
+						ClientId:               testClientID,
+						RealmRef:               common.RealmRef{Name: testRealmName},
+						ReconciliationStrategy: keycloakApi.ReconciliationStrategyAddOnly,
+						ProtocolMappers:        &[]keycloakApi.ProtocolMapper{},
+					},
+				},
+				realmName: testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					clientsMock := keycloakapiMocks.NewMockClientsClient(t)
+					clientsMock.On("GetClientProtocolMappers", mock.Anything, testRealmName, "client-uuid").
+						Return([]keycloakapi.ProtocolMapperRepresentation{
+							{Name: ptr.To("ui-mapper"), Id: ptr.To("ui-id")},
+						}, (*keycloakapi.Response)(nil), nil)
 
 					return &keycloakapi.KeycloakClient{Clients: clientsMock}
 				},
@@ -189,7 +283,7 @@ func TestPutProtocolMappers_Serve(t *testing.T) {
 			wantErr: require.NoError,
 		},
 		{
-			name: "success with empty protocol mappers slice",
+			name: "listed mapper is updated and unlisted live mapper is deleted",
 			args: args{
 				keycloakClient: &keycloakApi.KeycloakClient{
 					ObjectMeta: metav1.ObjectMeta{
@@ -197,16 +291,30 @@ func TestPutProtocolMappers_Serve(t *testing.T) {
 						Namespace: testClientNamespace,
 					},
 					Spec: keycloakApi.KeycloakClientSpec{
-						ClientId:        testClientID,
-						RealmRef:        common.RealmRef{Name: testRealmName},
-						ProtocolMappers: &[]keycloakApi.ProtocolMapper{}, // empty slice
+						ClientId: testClientID,
+						RealmRef: common.RealmRef{Name: testRealmName},
+						ProtocolMappers: &[]keycloakApi.ProtocolMapper{
+							{
+								Name:           "test-mapper",
+								Protocol:       "openid-connect",
+								ProtocolMapper: "oidc-usermodel-property-mapper",
+								Config:         map[string]string{"key": "val"},
+							},
+						},
 					},
 				},
 				realmName: testRealmName,
 				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
 					clientsMock := keycloakapiMocks.NewMockClientsClient(t)
 					clientsMock.On("GetClientProtocolMappers", mock.Anything, testRealmName, "client-uuid").
-						Return([]keycloakapi.ProtocolMapperRepresentation{}, (*keycloakapi.Response)(nil), nil)
+						Return([]keycloakapi.ProtocolMapperRepresentation{
+							{Name: ptr.To("test-mapper"), Id: ptr.To("m1")},
+							{Name: ptr.To("ui-mapper"), Id: ptr.To("ui-id")},
+						}, (*keycloakapi.Response)(nil), nil)
+					clientsMock.On("UpdateClientProtocolMapper", mock.Anything, testRealmName, "client-uuid", "m1", mock.Anything).
+						Return((*keycloakapi.Response)(nil), nil).Once()
+					clientsMock.On("DeleteClientProtocolMapper", mock.Anything, testRealmName, "client-uuid", "ui-id").
+						Return((*keycloakapi.Response)(nil), nil).Once()
 
 					return &keycloakapi.KeycloakClient{Clients: clientsMock}
 				},
@@ -290,8 +398,9 @@ func TestPutProtocolMappers_Serve(t *testing.T) {
 						Namespace: testClientNamespace,
 					},
 					Spec: keycloakApi.KeycloakClientSpec{
-						ClientId: testClientID,
-						RealmRef: common.RealmRef{Name: testRealmName},
+						ClientId:        testClientID,
+						RealmRef:        common.RealmRef{Name: testRealmName},
+						ProtocolMappers: &[]keycloakApi.ProtocolMapper{},
 					},
 				},
 				realmName: testRealmName,
@@ -502,6 +611,14 @@ func TestPutProtocolMappers_Serve(t *testing.T) {
 			el := NewPutProtocolMappers(tt.args.adapterClient(t), k8sClient)
 			err := el.Serve(context.Background(), tt.args.keycloakClient, tt.args.realmName, &ClientContext{ClientUUID: "client-uuid"})
 			tt.wantErr(t, err)
+
+			if tt.wantCondition != nil {
+				cond := meta.FindStatusCondition(tt.args.keycloakClient.Status.Conditions, tt.wantCondition.Type)
+				require.NotNil(t, cond, "condition not found")
+				require.Equal(t, tt.wantCondition.Status, cond.Status)
+				require.Equal(t, tt.wantCondition.Reason, cond.Reason)
+				require.Equal(t, tt.args.keycloakClient.Generation, cond.ObservedGeneration)
+			}
 		})
 	}
 }

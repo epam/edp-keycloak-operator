@@ -139,6 +139,16 @@ Each line is `namespace/name role listed-composites`. A size of 0 matters only f
 
 Check the composites of each listed role in Keycloak. Add the missing ones back in Keycloak. A role of the same client can also go into `associatedClientRoles`.
 
+**`KeycloakClient` without `spec.protocolMappers`**
+
+1.36.0 and earlier removed every protocol mapper of such a client unless `reconciliationStrategy` was `addOnly`, also mappers added in Keycloak. 1.37.0 does not manage an omitted list: the mappers stay removed. Removing the field from a spec keeps the mappers it created. Write `protocolMappers: []` to remove all; Helm drops `[]`: pass `--set-json`.
+
+```sh
+kubectl get keycloakclients -A -o json | jq -r '.items[] | select(.spec.protocolMappers == null and .spec.reconciliationStrategy != "addOnly") | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+The query also lists clients that had no protocol mappers to lose. Check the protocol mappers of each listed client in Keycloak. Add the missing mappers in Keycloak, or list in `spec.protocolMappers` every mapper the client keeps: a set list removes the mappers it does not name unless `reconciliationStrategy` is `addOnly`.
+
 ## From 1.35.x to 1.36.x
 
 Keycloak 26.4 to 26.8 (1.35: 26.4 to 26.7). Requires Kubernetes 1.32+ or OpenShift 4.19+; `helm upgrade` fails on older clusters.

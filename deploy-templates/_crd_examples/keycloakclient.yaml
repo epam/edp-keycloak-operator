@@ -35,6 +35,22 @@ spec:
         - roleB
     - name: roleB
       description: "Role B"
+  # protocolMappers has three states.
+  #   omitted    the operator does not manage the mappers; Keycloak keeps what it has
+  #   []         the operator manages the mappers and removes every one
+  #   [a, b]     the operator manages the mappers; exactly a and b remain
+  #              (reconciliationStrategy: addOnly keeps the mappers that are not listed)
+  # Helm: write [] in values.yaml or pass --set-json 'protocolMappers=[]';
+  # a {{ if }} guard drops [] entirely.
+  protocolMappers:
+    - name: argocd-claim
+      protocol: openid-connect
+      protocolMapper: oidc-hardcoded-claim-mapper
+      config:
+        claim.name: team
+        claim.value: platform
+        jsonType.label: String
+        access.token.claim: "true"
 
 ---
 

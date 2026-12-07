@@ -3466,7 +3466,10 @@ Deprecated: Use ClientRolesV2 instead.<br/>
         <td><b><a href="#keycloakclientspecprotocolmappersindex">protocolMappers</a></b></td>
         <td>[]object</td>
         <td>
-          ProtocolMappers is a list of protocol mappers assigned to client.<br/>
+          ProtocolMappers is a list of protocol mappers assigned to client.
+Omit the field to leave the client's protocol mappers unmanaged; set it to an empty list to
+remove every protocol mapper. When set, a mapper not listed is removed unless
+reconciliationStrategy is addOnly.<br/>
         </td>
         <td>false</td>
       </tr><tr>

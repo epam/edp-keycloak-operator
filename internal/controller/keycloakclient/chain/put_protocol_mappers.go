@@ -65,6 +65,15 @@ func (h *PutProtocolMappers) setSuccessCondition(ctx context.Context, keycloakCl
 }
 
 func (h *PutProtocolMappers) putProtocolMappers(ctx context.Context, keycloakClient *keycloakApi.KeycloakClient, realmName, clientUUID string) error {
+	log := ctrl.LoggerFrom(ctx)
+
+	// nil: field omitted, not managed. Empty non-nil: managed; unlisted mappers are removed unless addOnly.
+	if keycloakClient.Spec.ProtocolMappers == nil {
+		log.Info("Protocol mappers are not managed by the resource, skipping")
+
+		return nil
+	}
+
 	addOnly := keycloakClient.GetReconciliationStrategy() == keycloakApi.ReconciliationStrategyAddOnly
 
 	// Get existing protocol mappers
@@ -78,19 +87,17 @@ func (h *PutProtocolMappers) putProtocolMappers(ctx context.Context, keycloakCli
 	})
 
 	// Build desired mappers
-	desiredMappers := make(map[string]keycloakapi.ProtocolMapperRepresentation)
+	desiredMappers := make(map[string]keycloakapi.ProtocolMapperRepresentation, len(*keycloakClient.Spec.ProtocolMappers))
 
-	if keycloakClient.Spec.ProtocolMappers != nil {
-		for _, mapper := range *keycloakClient.Spec.ProtocolMappers {
-			configCopy := make(map[string]string, len(mapper.Config))
-			maps.Copy(configCopy, mapper.Config)
+	for _, mapper := range *keycloakClient.Spec.ProtocolMappers {
+		configCopy := make(map[string]string, len(mapper.Config))
+		maps.Copy(configCopy, mapper.Config)
 
-			desiredMappers[mapper.Name] = keycloakapi.ProtocolMapperRepresentation{
-				Name:           ptr.To(mapper.Name),
-				Protocol:       ptr.To(mapper.Protocol),
-				ProtocolMapper: ptr.To(mapper.ProtocolMapper),
-				Config:         &configCopy,
-			}
+		desiredMappers[mapper.Name] = keycloakapi.ProtocolMapperRepresentation{
+			Name:           ptr.To(mapper.Name),
+			Protocol:       ptr.To(mapper.Protocol),
+			ProtocolMapper: ptr.To(mapper.ProtocolMapper),
+			Config:         &configCopy,
 		}
 	}
 
