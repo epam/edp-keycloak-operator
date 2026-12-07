@@ -8,7 +8,6 @@ fails=0
 ok() { printf 'ok    %s\n' "$*"; }
 bad() { printf 'FAIL  %s\n' "$*"; fails=$((fails + 1)); }
 
-# Budgets.
 w=$(wc -w <"$SKILL/SKILL.md" | tr -d ' '); [ "$w" -le 1800 ] && ok "SKILL.md $w words (<= 1800)" || bad "SKILL.md $w words (> 1800)"
 for f in "$SKILL"/roles/*.md; do w=$(wc -w <"$f" | tr -d ' '); [ "$w" -le 500 ] && ok "$(basename "$f") $w words" || bad "$(basename "$f") $w words (> 500)"; done
 total=$(cat "$SKILL"/SKILL.md "$SKILL"/roles/*.md "$SKILL"/references/*.md | wc -w | tr -d ' '); ok "markdown total $total words"
@@ -30,20 +29,21 @@ for p in 'LOCALBIN=<root>/bin' 'never a bare' 'Never a bare' '--reset-then-reuse
   [ "$n" -le 2 ] && ok "'$p' $n times" || bad "'$p' $n times (> 2)"
 done
 
-# Scripts.
-for f in "$S"/lane.sh "$S"/lib/*.sh "$S"/cmd/*.sh; do bash -n "$f" && ok "syntax $(basename "$f")" || bad "syntax $(basename "$f")"; done
-for c in intake status state lock gate tests build install kc teardown rebase msgcheck; do
+for f in "$S"/lane.sh "$S"/lane-image.sh "$S"/lib/*.sh "$S"/cmd/*.sh; do bash -n "$f" && ok "syntax $(basename "$f")" || bad "syntax $(basename "$f")"; done
+for c in intake status state lock gate tests tools build install kc teardown rebase msgcheck; do
   bash "$S/lane.sh" "$c" --help >/dev/null 2>&1 && ok "--help $c" || bad "--help $c"
 done
+[ "$(grep -v -e '^#' -e '^$' "$ROOT/Dockerfile")" = "$(bash "$S/lane-image.sh" recipe)" ] \
+  && ok "lane-image.sh recipe equals the Dockerfile" || bad "lane-image.sh recipe differs from the Dockerfile"
 SC=$(command -v shellcheck || true); [ -n "$SC" ] || [ ! -x "$ROOT/.venv/bin/shellcheck" ] || SC=$ROOT/.venv/bin/shellcheck
 if [ -n "$SC" ]; then
-  "$SC" -x -s bash -S warning -e SC2034,SC1090,SC1091 "$S"/lane.sh "$S"/lib/*.sh "$S"/cmd/*.sh "$SKILL/tests/check.sh" && ok shellcheck || bad shellcheck
+  "$SC" -x -s bash -S warning -e SC2034,SC1090,SC1091 "$S"/lane.sh "$S"/lane-image.sh "$S"/lib/*.sh "$S"/cmd/*.sh "$SKILL/tests/check.sh" && ok shellcheck || bad shellcheck
 else ok "shellcheck not installed (skipped)"; fi
 python3 -I -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$ROOT/.claude/hooks/lane-allow.py" && ok "hook parses" || bad "hook parses"
 python3 -I -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$SKILL/tests/trace.py" && ok "trace.py parses" || bad "trace.py parses"
 python3 -I "$SKILL/tests/hook_test.py" "$ROOT" >/dev/null && ok "hook tests" || bad "hook tests: python3 -I $SKILL/tests/hook_test.py $ROOT"
 
 # Every env.sh constant the hook reads is present.
-for k in PROMPT_TARGETS PROTECTED_NS WORK_DIR; do grep -q "^$k=" "$S/lib/env.sh" && ok "env.sh has $k" || bad "env.sh lacks $k"; done
+for k in PROMPT_TARGETS PROTECTED_NS; do grep -q "^$k=" "$S/lib/env.sh" && ok "env.sh has $k" || bad "env.sh lacks $k"; done
 
 [ $fails -eq 0 ] && { echo "all checks passed"; exit 0; } || { echo "$fails check(s) failed"; exit 1; }

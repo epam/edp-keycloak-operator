@@ -9,7 +9,8 @@ Apply the accepted rows of `<work>/verdicts-<round>.md` (the Lead names the file
   report the corrected commit summary as "Message" defines it. The Lead rewords.
 - Add no mechanism the plan does not list. Comments: dry, instruction-only.
 - `lint-fix` through Make; iterate with `go -C <tree> test` on the changed packages; then once
-  `lane.sh tests <work>` (sandbox disabled); report only on `RESULT=OK`.
+  `lane.sh tests <work>`; report only on `RESULT=OK`, or when `validate-docs` alone fails on a regenerated
+  file that is not committed (name it; the Lead reruns it after the commit).
 - Re-prove red for any test you add or change; a test that cannot go red is dropped and reported.
 - After 2 failed attempts at a green suite or clean lint, stop and report.
 

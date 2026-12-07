@@ -54,9 +54,7 @@
   `go test <pkg> -v -run <TestName> -ginkgo.focus="<describe text>"` into a file. `-ginkgo.v` with `./...`
   fails packages without Ginkgo; pass it to the Ginkgo package only.
 - Envtest packages need `KUBEBUILDER_ASSETS` (the `<root>/bin/k8s/<version>-<os>-<arch>` directory that
-  `make test` prints) and `TEST_KEYCLOAK_URL`; `lane.sh tests <work> <pkg ...>` sets both. A direct
-  `go -C <tree> test` of an envtest package needs the sandbox disabled: envtest removes its port files
-  under `~/Library/Caches/kubebuilder-envtest`, which the sandbox blocks.
+  `make test` prints) and `TEST_KEYCLOAK_URL`; `lane.sh tests <work> <pkg ...>` sets both.
 - Integration tests run against every Keycloak version in the `.github/workflows/pr.yaml` matrix, not only
   `KEYCLOAK_TEST_VERSION`. A test against the live Keycloak passes on each: prove it on a temporary container
   of the oldest matrix version on a free port, then remove it.

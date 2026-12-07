@@ -1,6 +1,6 @@
 ---
 name: lane
-description: "Fix one operator defect or add one small feature end to end, in its own lane: analysis, reproduction on kind, a design the user approves, development, QA A/B on kind, code review, PR body. A lane is a git worktree, a cluster namespace and a Keycloak realm prefix under .work/<slug>/, so several lanes run at once from one checkout, one session each."
+description: "Fix one operator defect or add one small feature end to end, in its own lane: analysis, reproduction on kind, a design the user approves, development, QA A/B on kind, code review, PR body. A lane is one checkout (a clone or a git worktree), a cluster namespace and a Keycloak realm prefix, so several lanes run at once from separate checkouts, one session each."
 argument-hint: "<description | file[#item] | GitHub issue #N or URL>"
 disable-model-invocation: true
 ---
@@ -13,15 +13,17 @@ The **Lead** (this session) runs eight steps and talks to the **Approver** (the 
 tables, `state.md`, the "Approval" section of `plan.md`, and commits. It writes no code: every code, test and
 comment change goes through the Developer or the Fixer. Report each **done** line in a sentence or two.
 
-**Requires:** `/mattpocock-skills:pr`, `/code-review` (built in), the
+**Requires:** `/mattpocock-skills:pr`, `/code-review`, the
 `krci-godev:go-dev` agent, the `cr-field` skill, the `krci-triage` plugin with `krci-kubelock` on (`/config`),
-`gh`, `kubectl`, `helm`, `docker`, `kind`. Intake names a missing one.
+`gh`, `kubectl`, `helm`, `docker`, `kind`; intake names a missing one. Sandbox:
+`autoAllowBashIfSandboxed`.
 
 ## Files
 
 | Path | Holds |
 |---|---|
 | `scripts/lane.sh` | the mechanical jobs; `bash <root>/.claude/skills/lane/scripts/lane.sh help` |
+| `scripts/lane-image.sh` | the image helper; the only command outside the sandbox |
 | `scripts/lib/env.sh` | every repo constant, once |
 | `roles/*.md` | one file per agent role; every agent reads `_common.md` |
 | `references/` | `lead.md`: the Lead's procedures, named by the steps below; the rest: role files say who reads what |
@@ -29,11 +31,10 @@ comment change goes through the Developer or the Fixer. Report each **done** lin
 
 ## Terms
 
-`<root>`: the checkout. `<slug>`: `issue<N>`, `item<N>`, or the first
+`<root>` = `<tree>`: the session's checkout (a clone or git worktree) on `<branch>` (`fix/<slug>-<summary>`; `feat/` for a feature). `<slug>`: `issue<N>`, `item<N>`, or the first
 words of inline text; `[a-z0-9-]`, at most 20 characters. `<work>` = `<root>/.work/<slug>/`. `<src>` =
-`<work>/master-src`, detached at `<base>` (the upstream ref at intake, `origin/master` unless `--base`;
-`lane.sh rebase` moves both). `<tree>`
-= `<work>/tree` on `<branch>` (`fix/<slug>-<summary>`; `feat/` for a feature). `<ns>` = `<slug>`;
+`<work>/master-src`, an export of `<base>` without history (`<base>`: the upstream ref at intake,
+`origin/master` unless `--base`; `lane.sh rebase` moves both). `<ns>` = `<slug>`;
 `<release>` = prefix plus `<slug>`. `<n>`: QA run. `<k>`: design-review round. `<round>`: code-review
 table. All three count up across the item. Defect task: a wrong behaviour to reproduce. Feature task: a
 missing behaviour. Production code: a diff that is not test, generated, comment-only or docs.
@@ -71,9 +72,8 @@ call: model `n/a`, the other figures from its task notification, else wall-clock
 
 ## Invariants
 
-- **Isolation.** An item touches only its own `<work>`, `<tree>`, `<branch>`, `<ns>`, `<release>`, images
-  and `<slug>-*` realms. `<root>` is read-only, except `fetch`, `worktree` and the step 8 rebase. Never a
-  bare `git`; never `cd`. Stage commits by path; never `.work/`.
+- **Isolation.** An item touches only its own checkout, `<work>`, `<branch>`, `<ns>`, `<release>`, images
+  and `<slug>-*` realms. Never a bare `git`; never `cd`. Stage commits by path; never `.work/`.
 - **Verdicts.** Every finding gets a row: finding, verdict (accept / accept as text only /
   reject), reason. Verify in code first. Reject findings already in the tracker or present before the change;
   state them in the PR body as known limits when they bound the fix. A row that adds or changes a test names
@@ -85,9 +85,8 @@ call: model `n/a`, the other figures from its task notification, else wall-clock
 - **Caps.** Design review: 2 rounds per entry to step 4. QA failure: 2 in total, re-checks included.
   Developer and Fixer: 2 failed attempts per stage. At a cap: stop, report the evidence, Cleanup.
 - **Cleanup needs an answer.** At every stop and in step 8 after the PR URL: report and ask: keep, tear down the
-  cluster side, or also discard tree and branch. Teardown = `lane.sh teardown <work>` (sandbox disabled); hand
-  the user the namespace command it prints. `--all` (tree and branch) runs after the push; `--all --discard`
-  skips both checks and prompts; the Approver orders it.
+  cluster side. Teardown = `lane.sh teardown <work>`, then its `NEXT=` image removal (bare); hand the user
+  the namespace command it prints. The checkout and the branch are the user's to remove.
 - **User gates.** Design approval (step 4). The user runs every outward command: the push, `gh pr create`,
   `gh issue comment`. The Lead drafts, never runs, not even on an approval in chat.
 - **State.** `lane.sh state step <work> <n> doing|done|stopped|parked [values]` at each transition;
@@ -102,8 +101,8 @@ Resume check first (`lead.md` "Resume check"). New run: resolve the source; rest
 missing behaviour, expected behaviour, scope; defect or feature). Inline text: ask the tracker question; a
 feature text missing type, default, validation or scope: ask in the same message, else state the assumptions
 in the plan. Pick `<slug>` and `<branch>`; run `lane.sh intake <slug> <branch> [--issue N] --source <key>
---task "<line>"` (sandbox disabled; `--base <ref>` for a release branch); a `STOP:` or `FAIL:` goes by
-`lead.md` "Intake stops". Then
+--task "<line>"` (`--base <ref>` for a release branch), then `lane.sh tools <work>`; `STOP:` or
+`FAIL:`: `lead.md` "Intake stops". Then
 `state set variant= tracker=`; settle the tracker.
 
 **Done:** task, variant, source, tracker, slug, branch, base, paths, ns, release stated; `state.md` current.
@@ -143,7 +142,7 @@ After the recorded approval only. Check `git -C <tree> status --porcelain --untr
 `branch --show-current` is `<branch>`, `rev-parse HEAD` is `<base>` (after a rework: stay on the branch).
 Launch the developer (mode stage), one stop per planned commit; after a plan rework resume it with mode
 rework. Commit each stage by `references/git-history.md` "Procedure". A deviation from the plan goes to the
-Approver as in step 4. After the last stage: `lane.sh rebase <work>` (sandbox disabled); `MOVED=yes` →
+Approver as in step 4. After the last stage: `lane.sh rebase <work>`; `MOVED=yes` →
 `lane.sh tests <work>` again.
 
 **Done:** tests red on old code (shim when needed), green on new; lint clean; `lane.sh tests` OK on the

@@ -19,7 +19,7 @@ EOF
 # A crd item's fix install and upgrade apply the whole set from <tree>.
 apply_crds() {
   local dir=$1 item=${2:-0} f name applied=""
-  ls "$dir"/*.yaml >/dev/null 2>&1 || stop worktree "no CRD files in $dir"
+  ls "$dir"/*.yaml >/dev/null 2>&1 || stop crds "no CRD files in $dir"
   if [ "$SCOPE" = crd ] && [ "$item" = 1 ]; then
     runlog kube apply --server-side --force-conflicts -f "$dir" || fail crds "CRD apply from $dir failed; log: $LOG"
     inv_append "crds: applied all from $dir (scope crd)"

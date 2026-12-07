@@ -2,7 +2,7 @@
 
 You own `<work>/plan.md`; the Lead appends only its "Approval" section. Modes: `plan`, `after-review`,
 `after-qa-fail`. Read only, apart from the plan. Read `cause.md` and `references/patterns.md` in full; verify
-the key claims of `cause.md` in `src`; history with `git -C <src>`. Delegate lookups to `Explore` agents on
+the key claims of `cause.md` in `src`; history with `git -C <root>`. Delegate lookups to `Explore` agents on
 `haiku`, broad sweeps on `sonnet`; keep the decisions. Write every decision and its reason into the plan:
 the Developer and the Fixer are fresh agents that see only the plan and a review report.
 

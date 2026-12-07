@@ -13,24 +13,34 @@ the section the step names, when it names it.
 - otherwise restate the state and continue at the first step not `done`. A `doing` step restarts, except
   step 4 with `approval: pending`: re-present the stored plan and verdict tables without a new review.
   After a teardown of a crd item, rerun `lane.sh state scope <work> <artifacts>`: teardown removes it from
-  the crd-lock. Before restarting step 3 or 5 run `lane.sh status`, `helm list -n <ns>` and
+  the crd-lock. A missing namespace: rerun intake (it creates it). Before restarting step 3 or 5 run `lane.sh status`, `helm list -n <ns>` and
   `git -C <tree> status --porcelain --untracked-files=no`; ask: adopt the leftovers, or tear down and start again.
 
 ## Intake stops (step 1)
 
 `STOP:<reason>`: ask the Approver once, rerun with the answer. `slug`: pick a valid slug. `deps`: install the
 named plugin, skill or tool. `kubelock`: the krci-kubelock pin is off or on another context; the user turns
-it on in `/config` (plugin `krci-triage`). `origin`: no remote, or the fetch failed (sandbox, network). `slug-taken`: a
-work dir of that slug exists for another branch; pick a new slug or tear the old item down. `branch`,
-`worktree`, `namespace`: leftovers of an old run; `--adopt` reuses them, or pick a new slug. `testbed`: the
-shared Keycloak or cert-manager is not ready; the user fixes the testbed. `pr`: `--waive-pr` accepts the open PR; intake records it in the `issue` value. `issue`: the
-`gh issue view` failed; check the number and `gh auth status`.
-`FAIL:worktree|tools`: read the log it names, fix, rerun the same command; intake is idempotent.
+it on in `/config` (plugin `krci-triage`). `origin`: no remote, or the fetch failed (network). `slug-taken`: a
+work dir of that slug exists for another branch; pick a new slug or tear the old item down. `dirty`: the
+checkout has uncommitted changes; the user commits or stashes them, or adds an item worktree (`testbed.md` "Shared
+cluster") and starts the session there. `busy`: another item of this checkout is not torn down (one item per
+checkout); tear it down or start the session in another checkout. `ahead`: the branch has commits that are not
+on the upstream ref; the Approver decides. `branch`, `namespace`: leftovers of an old run; `--adopt` reuses
+them, or pick a new slug. `testbed`: the shared Keycloak or cert-manager is not ready; the user fixes the testbed.
+`pr`: `--waive-pr` accepts the open PR; intake records it in the `issue` value. `issue`: `gh` failed; hand
+the user the printed command, then rerun intake; an open PR in its output goes to the Approver.
+`protected` (intake and `lane.sh rebase`): the move changes files the sandbox keeps read-only; hand the user
+the printed git command, then rerun the same lane command.
+`FAIL:branch|src|namespace` (intake), `FAIL:tools` (`lane.sh tools`): read the log it names, fix, rerun the
+same command; both are idempotent.
+`STOP:off-branch` (every command except intake, `teardown` and `state`): the checkout is not on `<branch>`;
+the user switches back.
 
 ## CRD scope (step 2)
 
 `scope: crd` means the item changes CRDs shared by every operator on the cluster. `state scope` registers
-the item in the crd-lock, a list of live crd items; it is information and nothing waits on it. At the done line
+the item in the crd-lock, the label `lane/scope=crd` on its namespace, seen by every checkout; it is
+information and nothing waits on it. At the done line
 say: "This item changes CRDs, shared by every operator on the cluster. Other live crd items: <`lane.sh lock show`, minus this slug>.
 Their QA can run against this item's CRDs, and this item's QA against theirs." No question follows. The
 master repro adds only missing CRDs whatever the scope; `install fix` and `upgrade` apply the item's CRDs from `<tree>`.
@@ -79,9 +89,7 @@ The second QA failure stops the flow, whichever route: report, Cleanup.
 
 ## Deep review call (step 7)
 
-`/code-review xhigh <base>..<branch> — code is in the worktree <tree> (the session cwd is the main checkout,
-whose HEAD is not this branch; read files there, not in the cwd); <what was implemented: change, kinds,
-behaviour>; plan: <work>/plan.md; approved new patterns: <list or none>; any other mechanism without a
+`/code-review xhigh <base>..<branch> — <what was implemented: change, kinds, behaviour>; plan: <work>/plan.md; approved new patterns: <list or none>; any other mechanism without a
 precedent in the repo is a finding`. Never `--fix` or `--comment`. Name the range, never `HEAD`. If the
 skill rejects the range, pass `<branch>`; if the call fails, tell the Approver.
 
@@ -105,7 +113,7 @@ before the round>`. Then:
   else route it as a QA failure and repeat step 7 on the new commits.
 - no production-code change: the step 6 run stands; the A/B table names both hashes.
 
-Squash the fixups after the re-review and the re-check (`git-history.md` "History edits"); the tree stays
+Squash the fixups after the re-review and the re-check (`git-history.md` "Squash"); the tree stays
 equal to the one QA tested. Commit-message rows are applied after the squash, as a reword. Findings still
 open after the re-review go to the Approver.
 
@@ -126,15 +134,14 @@ the fix, and the precise scope of each claim ("no execution write", not "no Keyc
 
 ## Base refresh and merge (step 8)
 
-First `lane.sh rebase <work> --check`, inside the sandbox: `FAIL:conflict` names the first conflicting commit
-and its files while the tree is unchanged. Files in the `lane.sh status` list "changed by two or more open
-items" are the likely conflicts. Before handing over the push commands: `lane.sh rebase <work>` (sandbox
-disabled). `MOVED=yes` with `OVERLAP=0`: `lane.sh tests <work> <the branch's packages>`; with an overlap: the
-full suite. After any
+First `lane.sh rebase <work> --check`: `FAIL:conflict` names the first conflicting commit and its files while
+the tree is unchanged. Before handing over the push commands: `lane.sh rebase <work>`. `MOVED=yes` with
+`OVERLAP=0`: `lane.sh tests <work> <the branch's packages>`; with an overlap: the full suite. After any
 history rewrite (rebase, reword, squash) update every hash in `state.md`, the tracker and `pr-body.md`.
 
 After the PR URL: `state set pr=<url>`; tracker; the Cleanup question. When the user reports the merge:
 confirm it with `git -C <root> fetch origin` and the merged commit's patch-id against the final hashes in
-`state.md`; mark the task resolved in the
-tracker and `state.md`; when the `<root>` working tree is clean, `git -C <root> rebase origin/master`
-(sandbox disabled) so local commits stay on top, and check their diff is unchanged.
+`state.md`; mark the task resolved in the tracker and `state.md`. The checkout and the branch are the
+user's: hand over `git -C <main> worktree remove .claude/worktrees/<slug>` and
+`git -C <main> branch -D <branch> worktree-<slug>`; a clone is removed; the main checkout goes back to the
+default branch.

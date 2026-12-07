@@ -18,9 +18,10 @@ One commit stage at a time; stop after each; the Lead commits. Per stage:
   reconciliation modes, kustomize build);
 - iterate with `go -C <tree> test` on the changed packages (envtest packages:
   `lane.sh tests <work> <pkg ...>`); when lint is clean and every package is green, run the full suite once:
-  `lane.sh tests <work>`. Both forms run with the sandbox disabled. It ends with `validate-docs`. A rerun
+  `lane.sh tests <work>`. It ends with `validate-docs`, which fails while a regenerated `docs/api.md` or
+  `deploy-templates/README.md` is not committed: report that failure as such; the Lead reruns it after the commit. A rerun
   after a failure takes only the failed packages until they pass; one full run then closes the stage;
-- the stage is done on `RESULT=OK`. Report only then.
+- the stage is done on `RESULT=OK`, or on a `validate-docs` failure alone as above. Report only then.
 
 After 2 failed attempts at a green suite or clean lint in one stage, stop and report the output.
 

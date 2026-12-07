@@ -1,11 +1,10 @@
 # tests: the suite or named packages against the shared Keycloak fixture, then validate-docs.
-# Both forms need the sandbox disabled (envtest cache, kill of the port-forward).
 
 tests_help() {
   cat <<EOF
 lane.sh tests <work> [pkg ...]
   No packages: make test (full suite). Packages: go test <pkg ...> in <tree>, with envtest assets.
-  Both forms need the sandbox disabled. Parallel runs are safe: the tests name their realms with a pid and time suffix.
+  Runs in the sandbox. Parallel runs are safe: the tests name their realms with a pid and time suffix.
   Prints: RESULT=OK|FAIL, packages ok/fail, tests-exit, validate-docs exit, first-fail, log, port.
   FAIL when a test fails, validate-docs fails, or validate-docs changes a tracked file.
 EOF
@@ -45,7 +44,7 @@ cmd_tests() {
   else
     local ver assets
     ver=$(envtest_version "$TREE")
-    assets=$("$ROOT/bin/setup-envtest" use "$ver" --bin-dir "$ROOT/bin" -p path)
+    assets=$("$ROOT/bin/setup-envtest" use "$ver" -i --bin-dir "$ROOT/bin" -p path)
     env KUBEBUILDER_ASSETS="$assets" "$TEST_URL_VAR=$url" go -C "$TREE" test "$@" >>"$LOG" 2>&1 || rc=$?
   fi
 
@@ -68,7 +67,7 @@ cmd_tests() {
   say "packages: ok=$ok fail=$failc"
   say "tests-exit: $rc"
   say "validate-docs: $docs_rc"
-  [ "$before" = "$after" ] || say "tree-drift: validate-docs changed tracked files; run it after git add or commit"
+  [ "$before" = "$after" ] || say "tree-drift: validate-docs changed tracked files; commit the regenerated files, then rerun"
   [ -z "$first" ] || say "first-fail: $first"
   say "log: $LOG"
   say "port: $port"

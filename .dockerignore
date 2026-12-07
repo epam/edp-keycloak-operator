@@ -2,3 +2,6 @@
 # Ignore build and test binaries.
 bin/
 testbin/
+# lane skill: item work dirs and item worktrees.
+.work/
+.claude/worktrees/
