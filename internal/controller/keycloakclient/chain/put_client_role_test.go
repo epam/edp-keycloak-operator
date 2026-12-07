@@ -386,8 +386,94 @@ func TestPutClientRole_Serve(t *testing.T) {
 						{Id: ptr.To("role2-id"), Name: ptr.To("role2")},
 					}, (*keycloakapi.Response)(nil), nil)
 				// role1 already exists, no add needed; role2 is extra and gets removed
-				clientsMock.On("DeleteClientRoleComposites", mock.Anything, testRealmName, "client-uuid", "composite-role", mock.Anything).
+				clientsMock.On("DeleteClientRoleComposites", mock.Anything, testRealmName, "client-uuid", "composite-role",
+					mock.MatchedBy(func(roles []keycloakapi.RoleRepresentation) bool {
+						return len(roles) == 1 && roles[0].Name != nil && *roles[0].Name == "role2"
+					})).
 					Return((*keycloakapi.Response)(nil), nil)
+
+				return &keycloakapi.KeycloakClient{Clients: clientsMock}
+			},
+			realmName:     testRealmName,
+			expectedError: "",
+		},
+		{
+			name: "success - addOnly keeps composites not in associatedClientRoles",
+			keycloakClient: &keycloakApi.KeycloakClient{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      testClientName,
+					Namespace: testClientNamespace,
+				},
+				Spec: keycloakApi.KeycloakClientSpec{
+					ClientId:               testClientID,
+					ReconciliationStrategy: keycloakApi.ReconciliationStrategyAddOnly,
+					ClientRolesV2: []keycloakApi.ClientRole{
+						{
+							Name:                  "composite-role",
+							Description:           "Composite role",
+							AssociatedClientRoles: []string{"role1"},
+						},
+					},
+				},
+			},
+			kClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+				clientsMock := keycloakapiMocks.NewMockClientsClient(t)
+				clientsMock.On("GetClientRoles", mock.Anything, testRealmName, "client-uuid", (*keycloakapi.GetClientRolesParams)(nil)).
+					Return([]keycloakapi.RoleRepresentation{
+						{Name: ptr.To("composite-role"), Description: ptr.To("Composite role")},
+					}, (*keycloakapi.Response)(nil), nil)
+				// role1 is listed; role2 (same client) and offline_access (realm role) are extra.
+				clientsMock.On("GetClientRoleComposites", mock.Anything, testRealmName, "client-uuid", "composite-role").
+					Return([]keycloakapi.RoleRepresentation{
+						{Id: ptr.To("role1-id"), Name: ptr.To("role1")},
+						{Id: ptr.To("role2-id"), Name: ptr.To("role2")},
+						{Id: ptr.To("realm-role-id"), Name: ptr.To("offline_access"), ClientRole: ptr.To(false)},
+					}, (*keycloakapi.Response)(nil), nil)
+				// No AddClientRoleComposites expectation: reaching it fails the test.
+				// No DeleteClientRoleComposites expectation: reaching it fails the test.
+
+				return &keycloakapi.KeycloakClient{Clients: clientsMock}
+			},
+			realmName:     testRealmName,
+			expectedError: "",
+		},
+		{
+			name: "success - addOnly adds a missing listed composite and keeps the rest",
+			keycloakClient: &keycloakApi.KeycloakClient{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      testClientName,
+					Namespace: testClientNamespace,
+				},
+				Spec: keycloakApi.KeycloakClientSpec{
+					ClientId:               testClientID,
+					ReconciliationStrategy: keycloakApi.ReconciliationStrategyAddOnly,
+					ClientRolesV2: []keycloakApi.ClientRole{
+						{
+							Name:                  "composite-role",
+							Description:           "Composite role",
+							AssociatedClientRoles: []string{"role1"},
+						},
+					},
+				},
+			},
+			kClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+				clientsMock := keycloakapiMocks.NewMockClientsClient(t)
+				clientsMock.On("GetClientRoles", mock.Anything, testRealmName, "client-uuid", (*keycloakapi.GetClientRolesParams)(nil)).
+					Return([]keycloakapi.RoleRepresentation{
+						{Name: ptr.To("composite-role"), Description: ptr.To("Composite role")},
+					}, (*keycloakapi.Response)(nil), nil)
+				clientsMock.On("GetClientRoleComposites", mock.Anything, testRealmName, "client-uuid", "composite-role").
+					Return([]keycloakapi.RoleRepresentation{
+						{Id: ptr.To("role2-id"), Name: ptr.To("role2")},
+					}, (*keycloakapi.Response)(nil), nil)
+				clientsMock.On("GetClientRole", mock.Anything, testRealmName, "client-uuid", "role1").
+					Return(&keycloakapi.RoleRepresentation{Id: ptr.To("role1-id"), Name: ptr.To("role1")}, (*keycloakapi.Response)(nil), nil)
+				clientsMock.On("AddClientRoleComposites", mock.Anything, testRealmName, "client-uuid", "composite-role",
+					mock.MatchedBy(func(roles []keycloakapi.RoleRepresentation) bool {
+						return len(roles) == 1 && roles[0].Id != nil && *roles[0].Id == "role1-id"
+					})).
+					Return((*keycloakapi.Response)(nil), nil)
+				// No DeleteClientRoleComposites expectation: reaching it fails the test.
 
 				return &keycloakapi.KeycloakClient{Clients: clientsMock}
 			},
