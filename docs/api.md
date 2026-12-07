@@ -3378,7 +3378,15 @@ Deprecated: Use ClientRolesV2 instead.<br/>
         <td><b>defaultClientScopes</b></td>
         <td>[]string</td>
         <td>
-          DefaultClientScopes is a list of default client scopes assigned to client.<br/>
+          DefaultClientScopes is a list of client scope names linked to the client as default scopes.
+Omit the field to leave the default client scopes unmanaged.
+With reconciliationStrategy full, the client keeps exactly the listed default scopes:
+every other default scope is unlinked, including scopes Keycloak linked itself, such as the realm
+defaults and service_account of a service-account client. An empty list unlinks every default scope.
+A listed scope linked as optional moves to default only in full mode with optionalClientScopes set;
+otherwise it stays optional and the ClientScopesSynced message names it.
+With addOnly the listed scopes are linked and none is unlinked.
+The scopes must exist; create them with KeycloakClientScope. Names must not be empty or in both lists.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -3445,7 +3453,17 @@ Deprecated: Use ClientRolesV2 instead.<br/>
         <td><b>optionalClientScopes</b></td>
         <td>[]string</td>
         <td>
-          OptionalClientScopes is a list of optional client scopes assigned to client.<br/>
+          OptionalClientScopes is a list of client scope names linked to the client as optional scopes.
+Omit the field to leave the optional client scopes unmanaged.
+With reconciliationStrategy full, the client keeps exactly the listed optional scopes:
+every other optional scope is unlinked, including scopes Keycloak linked itself, such as the realm
+optional scopes. An empty list unlinks every optional scope.
+A listed scope linked as default moves to optional only in full mode with defaultClientScopes set;
+otherwise it stays default and the ClientScopesSynced message names it.
+Keycloak moves service_account back to default on every client update of a service-account client;
+list it in defaultClientScopes.
+With addOnly the listed scopes are linked and none is unlinked.
+The scopes must exist; create them with KeycloakClientScope. Names must not be empty or in both lists.<br/>
         </td>
         <td>false</td>
       </tr><tr>

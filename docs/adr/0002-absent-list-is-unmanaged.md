@@ -12,5 +12,5 @@ A list field has three states. Absent: an unmanaged facet, the operator leaves K
 - A sweep runs only for a managed facet, keyed on the field being present in the spec, not on the list having entries.
 - `reconciliationStrategy: addOnly` (KeycloakClient, KeycloakRealmUser) skips the removal step of a sweep that explicitly checks it; the listed entries are still added, also for `[]`. Not every sweep of these kinds checks it yet. Each new sweep of these kinds must check it.
 - Existing fields that differ from the contract, until converted:
-  - `KeycloakClient.spec.defaultClientScopes` and `optionalClientScopes` add the listed scopes and never remove one, in either strategy; `[]` unlinks nothing.
   - Some older plain-list fields clear their facet when absent.
+- Client default and optional scopes are one link with a type: a full-mode sweep of one type unlinks a scope the other list names, then links it there; a scope listed in one list and linked in the other type stays when the other field is absent or the strategy is `addOnly`. The handler reads the linked scopes of an absent field only to skip that link and name the scope; it never writes that facet.
