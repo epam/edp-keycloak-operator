@@ -72,7 +72,7 @@ make generate-keycloak-go-client                            # download the Keycl
 ## Conventions
 
 ### CRD scope
-Each Keycloak object has one owner: the CR of its kind. A CR embeds only what Keycloak deletes with it, except nested objects of its own kind (separate CR with a parent reference). Anything else it names is a reference: link or unlink it, never create, update or delete it. New lookups fail on a missing referent with an error naming the owning CRD. A field that writes a referent is a leak: deprecate it.
+Each Keycloak object has one owning resource: the resource of its kind. A resource embeds only what Keycloak deletes with it, except nested objects of its own kind (a nested resource with a parent ref). Anything else it names is a link: link or unlink the linked object, never create, update or delete it. A lookup you add fails on a missing linked object with an error naming the CRD of its owning resource; older lookups may not. A field that writes a linked object is a leaking field: deprecate it. ADR 0001.
 
 ### Deprecating a field
 `Deprecated:` paragraph on the field and on code that exists only for it; tests use `//nolint:staticcheck // reason`. Admission warning of at most 120 characters.
@@ -83,22 +83,22 @@ Each Keycloak object has one owner: the CR of its kind. A CR embeds only what Ke
 3. Add a `_test.go` alongside it; use testify table tests and mockery mocks. Ginkgo + Gomega is for the envtest suites.
 
 ### Reconciliation idempotency
-Skip Keycloak writes when actual state matches the spec; track `status.observedGeneration` and force writes on generation change so spec removals propagate. Never delete-and-recreate child resources — diff by name (reference: `internal/controller/keycloakclientscope/chain/`).
+Skip Keycloak writes when actual state matches the spec; track `status.observedGeneration` and force writes on generation change so spec removals propagate. Never delete-and-recreate embedded objects — diff by name (reference: `internal/controller/keycloakclientscope/chain/`).
 
 ### Test names
-Keycloak at `TEST_KEYCLOAK_URL` is shared by all test binaries; names are global there. `testutils.RealmName(base)`: one name per base per test binary, for names several specs or a CR and its realm share. `testutils.UniqueName(prefix)`: a new name per call, for objects one test creates. Prefix: lowercase letters, digits, hyphens, at most 32 characters. No clock values in names: `UnixNano`, `UnixMicro` and `UnixMilli` are rejected by forbidigo outside `pkg/testutils/`.
+Keycloak at `TEST_KEYCLOAK_URL` is shared by all test binaries; names are global there. `testutils.RealmName(base)`: one name per base per test binary, for names several specs or a resource and its realm share. `testutils.UniqueName(prefix)`: a new name per call, for objects one test creates. Prefix: lowercase letters, digits, hyphens, at most 32 characters. No clock values in names: `UnixNano`, `UnixMicro` and `UnixMilli` are rejected by forbidigo outside `pkg/testutils/`.
 
 ### Sensitive values
-A secret value comes from the spec or a Secret it names as `$name:key`; resolve refs through `pkg/secretref` on a copy of the spec map. The resolved value lives in the write body only: keep it out of the CR, status, events, logs and errors.
+A secret value comes from the spec or a Secret it names as `$name:key`; resolve refs through `pkg/secretref` on a copy of the spec map. The resolved value lives in the write body only: keep it out of the resource, status, events, logs and errors.
 
-Keycloak returns `keycloakapi.MaskedSecretValue` on GET for secret-typed keys and, from 26.7, for every key the provider does not declare as non-secret. Compare the resolved spec against the fetched config with `secretref.ConfigMatches`: skip a key when the fetched value is the sentinel, compare the rest as a subset. Pass the raw spec only where the handler must also skip ref-backed keys whose fetched value is clear; a nil raw spec compares them, so drift in a referenced clear key is repaired. The sentinel is the key list; a hand-kept list goes stale on the next provider or Keycloak release.
+Keycloak returns `keycloakapi.MaskedSecretValue` on GET for secret-typed keys and, from 26.7, for every key the provider does not declare as non-secret. Compare the resolved spec against the fetched config with `secretref.ConfigMatches`: skip a key when the fetched value is the masked value; every other spec key must be in the fetched config with the same value, extra fetched keys are ignored. Pass the raw spec only where the handler must also skip ref-backed keys whose fetched value is clear; a nil raw spec compares them, so drift in a referenced clear key is repaired. The masked value is the key list; a hand-kept list goes stale on the next provider or Keycloak release. ADR 0004.
 
 Build the write body from the resolved spec, so a forced write repairs the masked drift the compare cannot see. Force on generation change and on `status.configSecretsHash` change: `secretref.ValuesHash` over version tokens, stamped even when the write is skipped. A handler that resolves refs without the hash misses Secret rotation.
 
 The idempotency suite for such a kind carries one masked key and one ref-backed key, and asserts a write on change and no write on settle.
 
 ### Optional list fields
-`absent` = the resource does not manage that facet, leave Keycloak alone. `[]` = managed, clear every entry. `[a,b]` = managed, exactly a and b. Type such a field `*[]T`; a plain `[]T` cannot express the distinction, and the operator's own full-object `Update` erases an explicit `[]` from etcd. Older plain-slice fields still clear on omission — convert one when you touch it.
+`absent` = the resource does not manage that facet, leave Keycloak alone. `[]` = managed, clear every entry. `[a,b]` = managed, exactly a and b. Type such a field `*[]T`; a plain `[]T` cannot express the distinction, and the operator's own full-object `Update` erases an explicit `[]` from etcd. Older plain-slice fields still clear on omission — convert one when you touch it. ADR 0002.
 
 A sweep is a two-way diff and cannot tell "not mentioned" from "remove". Check nil before reading live state. Key an orphan sweep off "mentioned in spec", not "has a list", or the sweep undoes the nil check.
 
@@ -110,6 +110,12 @@ A sweep is a two-way diff and cannot tell "not mentioned" from "remove". Check n
 `kubebuilder create api` scaffolds `*_admin_role.yaml`, `*_editor_role.yaml` and `*_viewer_role.yaml` per CRD, once. `make manifests` never regenerates them — controller-gen only writes `config/rbac/role.yaml` from the `+kubebuilder:rbac` markers.
 
 Do not ship an admin or editor role for a kind whose spec pairs a Secret reference with an author-controlled destination; write access to such a kind grants indirect read of any Secret reachable by the operator. Keep the viewer role, delete the scaffolded admin and editor files, and drop their `config/rbac/kustomization.yaml` entries.
+
+## Agent skills
+
+- Before filing, reading or closing an issue, or opening a PR: `docs/agents/issue-tracker.md` (GitHub issues and PRs on `epam/edp-keycloak-operator`). The repo is public: no internal ticket keys or internal names in issues, comments or PRs.
+- Before triage or labeling: `docs/agents/triage-labels.md` (default five labels).
+- Before domain work: `GLOSSARY.md`, then the ADRs of the area in `docs/adr/` (`docs/agents/domain.md`, single-context).
 
 ## Further Reading
 - `docs/development.md` — local setup, debugging, VS Code config
