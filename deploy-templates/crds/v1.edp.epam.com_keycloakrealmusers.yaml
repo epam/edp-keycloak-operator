@@ -124,8 +124,10 @@ spec:
                 nullable: true
                 type: array
               identityProviders:
-                description: IdentityProviders is a list of identity providers aliases
-                  linked to the user.
+                description: |-
+                  IdentityProviders is a list of identity providers aliases linked to the user.
+                  Omit the field to leave the links unmanaged. Set it to an empty list to unlink every identity provider.
+                  With reconciliationStrategy addOnly, the listed providers are linked and no link is removed.
                 items:
                   type: string
                 nullable: true

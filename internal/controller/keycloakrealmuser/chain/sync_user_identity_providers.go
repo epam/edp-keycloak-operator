@@ -35,6 +35,11 @@ func (h *SyncUserIdentityProviders) Serve(
 
 	providers := *user.Spec.IdentityProviders
 
+	if len(providers) == 0 && user.IsReconciliationStrategyAddOnly() {
+		log.Info("No identity providers specified (add-only), skipping")
+		return nil
+	}
+
 	existing, _, err := h.kClient.Users.GetUserFederatedIdentities(ctx, realmName, userCtx.UserID)
 	if err != nil {
 		return fmt.Errorf("unable to get user federated identities: %w", err)
@@ -77,6 +82,11 @@ func (h *SyncUserIdentityProviders) Serve(
 		if err != nil {
 			return fmt.Errorf("unable to add user to identity provider %q: %w", provider, err)
 		}
+	}
+
+	if user.IsReconciliationStrategyAddOnly() {
+		log.Info("User identity providers synced successfully (add-only)")
+		return nil
 	}
 
 	// Remove providers no longer desired
