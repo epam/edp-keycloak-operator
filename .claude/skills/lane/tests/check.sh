@@ -32,7 +32,7 @@ done
 
 # Scripts.
 for f in "$S"/lane.sh "$S"/lib/*.sh "$S"/cmd/*.sh; do bash -n "$f" && ok "syntax $(basename "$f")" || bad "syntax $(basename "$f")"; done
-for c in intake status state lock gate tests build install kc teardown rebase; do
+for c in intake status state lock gate tests build install kc teardown rebase msgcheck; do
   bash "$S/lane.sh" "$c" --help >/dev/null 2>&1 && ok "--help $c" || bad "--help $c"
 done
 SC=$(command -v shellcheck || true); [ -n "$SC" ] || [ ! -x "$ROOT/.venv/bin/shellcheck" ] || SC=$ROOT/.venv/bin/shellcheck

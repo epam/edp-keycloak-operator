@@ -13,7 +13,7 @@ The **Lead** (this session) runs eight steps and talks to the **Approver** (the 
 tables, `state.md`, the "Approval" section of `plan.md`, and commits. It writes no code: every code, test and
 comment change goes through the Developer or the Fixer. Report each **done** line in a sentence or two.
 
-**Requires:** `/krci-general:commit`, `/mattpocock-skills:pr`, `/code-review` (built in), the
+**Requires:** `/mattpocock-skills:pr`, `/code-review` (built in), the
 `krci-godev:go-dev` agent, the `cr-field` skill, the `krci-triage` plugin with `krci-kubelock` on (`/config`),
 `gh`, `kubectl`, `helm`, `docker`, `kind`. Intake names a missing one.
 
