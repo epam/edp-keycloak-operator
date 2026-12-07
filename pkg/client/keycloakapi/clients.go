@@ -424,6 +424,58 @@ func (c *clientsClient) AddOptionalClientScope(
 	return response, nil
 }
 
+func (c *clientsClient) RemoveDefaultClientScope(
+	ctx context.Context,
+	realm string,
+	clientUUID string,
+	scopeID string,
+) (*Response, error) {
+	res, err := c.client.DeleteAdminRealmsRealmClientsClientUuidDefaultClientScopesClientScopeIdWithResponse(
+		ctx, realm, clientUUID, scopeID,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	if res == nil {
+		return nil, ErrNilResponse
+	}
+
+	response := &Response{HTTPResponse: res.HTTPResponse, Body: res.Body}
+
+	if err := checkResponseError(res.HTTPResponse, res.Body); err != nil {
+		return response, err
+	}
+
+	return response, nil
+}
+
+func (c *clientsClient) RemoveOptionalClientScope(
+	ctx context.Context,
+	realm string,
+	clientUUID string,
+	scopeID string,
+) (*Response, error) {
+	res, err := c.client.DeleteAdminRealmsRealmClientsClientUuidOptionalClientScopesClientScopeIdWithResponse(
+		ctx, realm, clientUUID, scopeID,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	if res == nil {
+		return nil, ErrNilResponse
+	}
+
+	response := &Response{HTTPResponse: res.HTTPResponse, Body: res.Body}
+
+	if err := checkResponseError(res.HTTPResponse, res.Body); err != nil {
+		return response, err
+	}
+
+	return response, nil
+}
+
 // GetRealmClientScopes returns all client scopes for a realm.
 func (c *clientsClient) GetRealmClientScopes(
 	ctx context.Context,

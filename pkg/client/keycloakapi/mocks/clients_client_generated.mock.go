@@ -2757,6 +2757,166 @@ func (_c *MockClientsClient_RegenerateClientSecret_Call) RunAndReturn(run func(c
 	return _c
 }
 
+// RemoveDefaultClientScope provides a mock function for the type MockClientsClient
+func (_mock *MockClientsClient) RemoveDefaultClientScope(ctx context.Context, realm string, clientUUID string, scopeID string) (*keycloakapi.Response, error) {
+	ret := _mock.Called(ctx, realm, clientUUID, scopeID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveDefaultClientScope")
+	}
+
+	var r0 *keycloakapi.Response
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) (*keycloakapi.Response, error)); ok {
+		return returnFunc(ctx, realm, clientUUID, scopeID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) *keycloakapi.Response); ok {
+		r0 = returnFunc(ctx, realm, clientUUID, scopeID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*keycloakapi.Response)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string) error); ok {
+		r1 = returnFunc(ctx, realm, clientUUID, scopeID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockClientsClient_RemoveDefaultClientScope_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveDefaultClientScope'
+type MockClientsClient_RemoveDefaultClientScope_Call struct {
+	*mock.Call
+}
+
+// RemoveDefaultClientScope is a helper method to define mock.On call
+//   - ctx context.Context
+//   - realm string
+//   - clientUUID string
+//   - scopeID string
+func (_e *MockClientsClient_Expecter) RemoveDefaultClientScope(ctx any, realm any, clientUUID any, scopeID any) *MockClientsClient_RemoveDefaultClientScope_Call {
+	return &MockClientsClient_RemoveDefaultClientScope_Call{Call: _e.mock.On("RemoveDefaultClientScope", ctx, realm, clientUUID, scopeID)}
+}
+
+func (_c *MockClientsClient_RemoveDefaultClientScope_Call) Run(run func(ctx context.Context, realm string, clientUUID string, scopeID string)) *MockClientsClient_RemoveDefaultClientScope_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockClientsClient_RemoveDefaultClientScope_Call) Return(response *keycloakapi.Response, err error) *MockClientsClient_RemoveDefaultClientScope_Call {
+	_c.Call.Return(response, err)
+	return _c
+}
+
+func (_c *MockClientsClient_RemoveDefaultClientScope_Call) RunAndReturn(run func(ctx context.Context, realm string, clientUUID string, scopeID string) (*keycloakapi.Response, error)) *MockClientsClient_RemoveDefaultClientScope_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// RemoveOptionalClientScope provides a mock function for the type MockClientsClient
+func (_mock *MockClientsClient) RemoveOptionalClientScope(ctx context.Context, realm string, clientUUID string, scopeID string) (*keycloakapi.Response, error) {
+	ret := _mock.Called(ctx, realm, clientUUID, scopeID)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveOptionalClientScope")
+	}
+
+	var r0 *keycloakapi.Response
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) (*keycloakapi.Response, error)); ok {
+		return returnFunc(ctx, realm, clientUUID, scopeID)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, string) *keycloakapi.Response); ok {
+		r0 = returnFunc(ctx, realm, clientUUID, scopeID)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(*keycloakapi.Response)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, string) error); ok {
+		r1 = returnFunc(ctx, realm, clientUUID, scopeID)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
+}
+
+// MockClientsClient_RemoveOptionalClientScope_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveOptionalClientScope'
+type MockClientsClient_RemoveOptionalClientScope_Call struct {
+	*mock.Call
+}
+
+// RemoveOptionalClientScope is a helper method to define mock.On call
+//   - ctx context.Context
+//   - realm string
+//   - clientUUID string
+//   - scopeID string
+func (_e *MockClientsClient_Expecter) RemoveOptionalClientScope(ctx any, realm any, clientUUID any, scopeID any) *MockClientsClient_RemoveOptionalClientScope_Call {
+	return &MockClientsClient_RemoveOptionalClientScope_Call{Call: _e.mock.On("RemoveOptionalClientScope", ctx, realm, clientUUID, scopeID)}
+}
+
+func (_c *MockClientsClient_RemoveOptionalClientScope_Call) Run(run func(ctx context.Context, realm string, clientUUID string, scopeID string)) *MockClientsClient_RemoveOptionalClientScope_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 string
+		if args[1] != nil {
+			arg1 = args[1].(string)
+		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
+		var arg3 string
+		if args[3] != nil {
+			arg3 = args[3].(string)
+		}
+		run(
+			arg0,
+			arg1,
+			arg2,
+			arg3,
+		)
+	})
+	return _c
+}
+
+func (_c *MockClientsClient_RemoveOptionalClientScope_Call) Return(response *keycloakapi.Response, err error) *MockClientsClient_RemoveOptionalClientScope_Call {
+	_c.Call.Return(response, err)
+	return _c
+}
+
+func (_c *MockClientsClient_RemoveOptionalClientScope_Call) RunAndReturn(run func(ctx context.Context, realm string, clientUUID string, scopeID string) (*keycloakapi.Response, error)) *MockClientsClient_RemoveOptionalClientScope_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // UpdateClient provides a mock function for the type MockClientsClient
 func (_mock *MockClientsClient) UpdateClient(ctx context.Context, realm string, clientUUID string, client keycloakapi.ClientRepresentation) (*keycloakapi.Response, error) {
 	ret := _mock.Called(ctx, realm, clientUUID, client)
