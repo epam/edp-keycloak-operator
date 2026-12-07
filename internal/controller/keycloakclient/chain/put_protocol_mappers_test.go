@@ -3,6 +3,7 @@ package chain
 import (
 	"context"
 	"errors"
+	"maps"
 	"testing"
 
 	"github.com/stretchr/testify/mock"
@@ -589,6 +590,213 @@ func TestPutProtocolMappers_Serve(t *testing.T) {
 				require.Contains(t, err.Error(), "unable to create protocol mapper")
 			},
 		},
+		{
+			name: "listed mapper matches live: no update",
+			args: args{
+				keycloakClient: pmClient("", 1, pmSpec("pm-a", pmConfig())),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					return pmKeycloak(t, []keycloakapi.ProtocolMapperRepresentation{pmLive("id-a", "pm-a", pmType, pmConfig())})
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "live mapper with extra config keys matches: no update",
+			args: args{
+				keycloakClient: pmClient("", 1, pmSpec("pm-a", pmConfig())),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					live := pmConfig()
+					live["introspection.token.claim"] = "true"
+					live["added.by.hand"] = "x"
+
+					return pmKeycloak(t, []keycloakapi.ProtocolMapperRepresentation{pmLive("id-a", "pm-a", pmType, live)})
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "config value differs: update with spec body",
+			args: args{
+				keycloakClient: pmClient("", 1, pmSpec("pm-a", pmConfig())),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					live := pmConfig()
+					live["claim.value"] = "drifted"
+
+					return pmKeycloak(t,
+						[]keycloakapi.ProtocolMapperRepresentation{pmLive("id-a", "pm-a", pmType, live)},
+						pmUpdate{id: "id-a", config: pmConfig()},
+					)
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "config key missing live: update with spec body",
+			args: args{
+				keycloakClient: pmClient("", 1, pmSpec("pm-a", pmConfig())),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					live := pmConfig()
+					delete(live, "claim.value")
+
+					return pmKeycloak(t,
+						[]keycloakapi.ProtocolMapperRepresentation{pmLive("id-a", "pm-a", pmType, live)},
+						pmUpdate{id: "id-a", config: pmConfig()},
+					)
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "protocolMapper differs: update",
+			args: args{
+				keycloakClient: pmClient("", 1, pmSpec("pm-a", pmConfig())),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					return pmKeycloak(t,
+						[]keycloakapi.ProtocolMapperRepresentation{pmLive("id-a", "pm-a", "oidc-audience-mapper", pmConfig())},
+						pmUpdate{id: "id-a", config: pmConfig()},
+					)
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "protocol differs: update",
+			args: args{
+				keycloakClient: pmClient("", 1, pmSpec("pm-a", pmConfig())),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					live := pmLive("id-a", "pm-a", pmType, pmConfig())
+					live.Protocol = ptr.To("saml")
+
+					return pmKeycloak(t,
+						[]keycloakapi.ProtocolMapperRepresentation{live},
+						pmUpdate{id: "id-a", config: pmConfig()},
+					)
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "generation changed: update although live matches",
+			args: args{
+				keycloakClient: pmClient("", 2, pmSpec("pm-a", pmConfig())),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					return pmKeycloak(t,
+						[]keycloakapi.ProtocolMapperRepresentation{pmLive("id-a", "pm-a", pmType, pmConfig())},
+						pmUpdate{id: "id-a", config: pmConfig()},
+					)
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "addOnly: matching listed mapper is not updated, unlisted kept",
+			args: args{
+				keycloakClient: pmClient(keycloakApi.ReconciliationStrategyAddOnly, 1, pmSpec("pm-a", pmConfig())),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					return pmKeycloak(t, []keycloakapi.ProtocolMapperRepresentation{
+						pmLive("id-a", "pm-a", pmType, pmConfig()),
+						pmLive("ui-id", "ui-mapper", pmType, pmConfig()),
+					})
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "empty spec value matches absent live key: no update",
+			args: args{
+				keycloakClient: pmClient("", 1, pmSpec("pm-a", pmConfig("access.tokenResponse.claim", ""))),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					return pmKeycloak(t, []keycloakapi.ProtocolMapperRepresentation{pmLive("id-a", "pm-a", pmType, pmConfig())})
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "empty spec value against a live value: update",
+			args: args{
+				keycloakClient: pmClient("", 1, pmSpec("pm-a", pmConfig("access.tokenResponse.claim", ""))),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					return pmKeycloak(t,
+						[]keycloakapi.ProtocolMapperRepresentation{
+							pmLive("id-a", "pm-a", pmType, pmConfig("access.tokenResponse.claim", "false")),
+						},
+						pmUpdate{id: "id-a", config: pmConfig("access.tokenResponse.claim", "")},
+					)
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "two listed mappers, one drifted: one update",
+			args: args{
+				keycloakClient: pmClient("", 1,
+					pmSpec("pm-a", pmConfig()),
+					pmSpec("pm-b", pmConfig()),
+				),
+				realmName: testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					drifted := pmConfig()
+					drifted["claim.value"] = "drifted"
+
+					return pmKeycloak(t,
+						[]keycloakapi.ProtocolMapperRepresentation{
+							pmLive("id-a", "pm-a", pmType, pmConfig()),
+							pmLive("id-b", "pm-b", pmType, drifted),
+						},
+						pmUpdate{id: "id-b", config: pmConfig()},
+					)
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "empty spec config matches live config with keys: no update",
+			args: args{
+				keycloakClient: pmClient("", 1, pmSpec("pm-a", map[string]string{})),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					return pmKeycloak(t, []keycloakapi.ProtocolMapperRepresentation{pmLive("id-a", "pm-a", pmType, pmConfig())})
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
+		{
+			name: "blank spec value against an absent live key: update",
+			args: args{
+				keycloakClient: pmClient("", 1, pmSpec("pm-a", pmConfig("access.tokenResponse.claim", " "))),
+				realmName:      testRealmName,
+				adapterClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+					return pmKeycloak(t,
+						[]keycloakapi.ProtocolMapperRepresentation{pmLive("id-a", "pm-a", pmType, pmConfig())},
+						pmUpdate{id: "id-a", config: pmConfig("access.tokenResponse.claim", " ")},
+					)
+				},
+			},
+			wantErr:       require.NoError,
+			wantCondition: pmSynced(),
+		},
 	}
 
 	for _, tt := range tests {
@@ -621,4 +829,105 @@ func TestPutProtocolMappers_Serve(t *testing.T) {
 			}
 		})
 	}
+}
+
+const pmType = "oidc-hardcoded-claim-mapper"
+
+// pmConfig returns a mapper config; extra holds key, value pairs that override or add keys.
+func pmConfig(extra ...string) map[string]string {
+	cfg := map[string]string{
+		"claim.name":         "claim",
+		"claim.value":        "v1",
+		"jsonType.label":     "String",
+		"access.token.claim": "true",
+	}
+
+	for i := 0; i+1 < len(extra); i += 2 {
+		cfg[extra[i]] = extra[i+1]
+	}
+
+	return cfg
+}
+
+func pmSpec(name string, config map[string]string) keycloakApi.ProtocolMapper {
+	return keycloakApi.ProtocolMapper{
+		Name:           name,
+		Protocol:       "openid-connect",
+		ProtocolMapper: pmType,
+		Config:         config,
+	}
+}
+
+func pmLive(id, name, mapperType string, config map[string]string) keycloakapi.ProtocolMapperRepresentation {
+	return keycloakapi.ProtocolMapperRepresentation{
+		Id:             ptr.To(id),
+		Name:           ptr.To(name),
+		Protocol:       ptr.To("openid-connect"),
+		ProtocolMapper: ptr.To(mapperType),
+		Config:         &config,
+	}
+}
+
+// pmClient returns a client whose observedGeneration is 1.
+func pmClient(strategy string, generation int64, mappers ...keycloakApi.ProtocolMapper) *keycloakApi.KeycloakClient {
+	return &keycloakApi.KeycloakClient{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       testClientName,
+			Namespace:  testClientNamespace,
+			Generation: generation,
+		},
+		Spec: keycloakApi.KeycloakClientSpec{
+			ClientId:               testClientID,
+			RealmRef:               common.RealmRef{Name: testRealmName},
+			ReconciliationStrategy: strategy,
+			ProtocolMappers:        &mappers,
+		},
+		Status: keycloakApi.KeycloakClientStatus{ObservedGeneration: 1},
+	}
+}
+
+func pmSynced() *metav1.Condition {
+	return &metav1.Condition{
+		Type:   ConditionProtocolMappersSynced,
+		Status: metav1.ConditionTrue,
+		Reason: ReasonProtocolMappersSynced,
+	}
+}
+
+// pmUpdate is one expected UpdateClientProtocolMapper call: live id and the spec config in the body.
+// The body must carry the live name, `pmType` and protocol "openid-connect" (the spec values).
+type pmUpdate struct {
+	id     string
+	config map[string]string
+}
+
+// pmKeycloak returns a strict mock: an Update that is not listed fails the test, and so does a missing one.
+func pmKeycloak(t *testing.T, live []keycloakapi.ProtocolMapperRepresentation, updates ...pmUpdate) *keycloakapi.KeycloakClient {
+	t.Helper()
+
+	clientsMock := keycloakapiMocks.NewMockClientsClient(t)
+	clientsMock.On("GetClientProtocolMappers", mock.Anything, testRealmName, "client-uuid").
+		Return(live, (*keycloakapi.Response)(nil), nil)
+
+	for _, u := range updates {
+		wantName := ""
+
+		for _, l := range live {
+			if ptr.Deref(l.Id, "") == u.id {
+				wantName = ptr.Deref(l.Name, "")
+			}
+		}
+
+		clientsMock.On("UpdateClientProtocolMapper", mock.Anything, testRealmName, "client-uuid", u.id,
+			mock.MatchedBy(func(m keycloakapi.ProtocolMapperRepresentation) bool {
+				return ptr.Deref(m.Id, "") == u.id &&
+					ptr.Deref(m.Name, "") == wantName &&
+					ptr.Deref(m.Protocol, "") == "openid-connect" &&
+					ptr.Deref(m.ProtocolMapper, "") == pmType &&
+					maps.Equal(ptr.Deref(m.Config, nil), u.config)
+			})).
+			Return((*keycloakapi.Response)(nil), nil).Once()
+	}
+
+	return &keycloakapi.KeycloakClient{Clients: clientsMock}
 }

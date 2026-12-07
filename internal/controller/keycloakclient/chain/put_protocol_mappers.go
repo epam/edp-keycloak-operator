@@ -11,6 +11,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
+	"github.com/epam/edp-keycloak-operator/internal/controller/helper"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
 	"github.com/epam/edp-keycloak-operator/pkg/maputil"
 )
@@ -101,25 +102,28 @@ func (h *PutProtocolMappers) putProtocolMappers(ctx context.Context, keycloakCli
 		}
 	}
 
-	// Create or update mappers
+	forceUpdate := helper.SpecChanged(keycloakClient.Generation, keycloakClient.Status.ObservedGeneration)
+
 	for name, desired := range desiredMappers {
 		existing, exists := existingMapperMap[name]
-		if exists {
-			// Update: set the ID from existing mapper
-			if existing.Id != nil {
-				desired.Id = existing.Id
-
-				if _, err := h.kClient.Clients.UpdateClientProtocolMapper(ctx, realmName, clientUUID, *existing.Id, desired); err != nil {
-					return fmt.Errorf("unable to update protocol mapper %s: %w", name, err)
-				}
-			}
-
-			delete(existingMapperMap, name)
-		} else {
-			// Create
+		if !exists {
 			if _, err := h.kClient.Clients.CreateClientProtocolMapper(ctx, realmName, clientUUID, desired); err != nil {
 				return fmt.Errorf("unable to create protocol mapper %s: %w", name, err)
 			}
+
+			continue
+		}
+
+		delete(existingMapperMap, name)
+
+		if existing.Id == nil || (!forceUpdate && protocolMapperMatches(existing, desired)) {
+			continue
+		}
+
+		desired.Id = existing.Id
+
+		if _, err := h.kClient.Clients.UpdateClientProtocolMapper(ctx, realmName, clientUUID, *existing.Id, desired); err != nil {
+			return fmt.Errorf("unable to update protocol mapper %s: %w", name, err)
 		}
 	}
 
@@ -137,4 +141,28 @@ func (h *PutProtocolMappers) putProtocolMappers(ctx context.Context, keycloakCli
 	}
 
 	return nil
+}
+
+// protocolMapperMatches compares the spec-declared fields; extra live config keys are ignored.
+// Keycloak does not change `protocol` on update: a `protocol` mismatch is written on every reconcile.
+func protocolMapperMatches(existing, desired keycloakapi.ProtocolMapperRepresentation) bool {
+	return ptr.Deref(existing.Protocol, "") == ptr.Deref(desired.Protocol, "") &&
+		ptr.Deref(existing.ProtocolMapper, "") == ptr.Deref(desired.ProtocolMapper, "") &&
+		mapperConfigMatches(ptr.Deref(existing.Config, nil), ptr.Deref(desired.Config, nil))
+}
+
+// mapperConfigMatches reports whether every desired key is in existing with the same value.
+// A desired "" also matches an absent key: Keycloak drops "" config values on write; " " is stored.
+func mapperConfigMatches(existing, desired map[string]string) bool {
+	filtered := make(map[string]string, len(desired))
+
+	for k, v := range desired {
+		if _, ok := existing[k]; !ok && v == "" {
+			continue
+		}
+
+		filtered[k] = v
+	}
+
+	return maputil.ContainsSubset(existing, filtered)
 }
