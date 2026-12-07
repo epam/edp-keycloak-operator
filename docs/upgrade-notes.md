@@ -120,6 +120,24 @@ Behaviour by version pair:
 | 1.37 | 1.36 | The API server prunes `spec.allowedNamespaces`, so every cluster object reads as unset: only the operator namespace is allowed, every other namespace is denied. A list or `[]` that you wrote is lost until the CRD is replaced. |
 | 1.36 | 1.37 | The operator ignores the field: every namespace is still allowed until the operator is upgraded. |
 
+Before you upgrade:
+
+**`KeycloakClient` and `KeycloakRealmUser` with `reconciliationStrategy: addOnly`**
+
+1.37.0 keeps the redirect URIs and web origins of such a `KeycloakClient`, and the identity provider links of such a `KeycloakRealmUser`, that the spec does not list.
+`[]` in `redirectUris`, `webOrigins` or `identityProviders` changes nothing. A `webUrl` change leaves the old derived entries in place.
+Before 1.37.0:
+
+- `identityProviders` unlinked every provider the list did not name, also under `addOnly` (since 1.27.0);
+- `redirectUris` and `webOrigins` were written as the whole list in every release, and `[]` cleared both lists (since 1.36.0).
+
+Entries removed before the upgrade are not restored. To remove an entry, remove it from the spec and in Keycloak. A `webUrl`-derived entry comes back until `webUrl` is changed or the list is set.
+`reconciliationStrategy: full` applies to the whole resource: it removes every unlisted entry of every facet (protocol mappers, roles, groups, scope mappings, authorization), not only these lists. Review them before you switch.
+
+```sh
+kubectl get keycloakclients,keycloakrealmusers -A -o json | jq -r '.items[] | select(.spec.reconciliationStrategy == "addOnly") | "\(.kind) \(.metadata.namespace)/\(.metadata.name)"'
+```
+
 After you upgrade:
 
 **`KeycloakClient` role composites that 1.36.x and earlier removed under `addOnly`**
@@ -198,7 +216,7 @@ Before you upgrade:
 kubectl get keycloakclients -A -o json | jq -r '.items[] | select(.spec.redirectUris == [] or .spec.webOrigins == []) | "\(.metadata.namespace)/\(.metadata.name)"'
 ```
 
-Remove the key to derive the list from `webUrl`, write the list to keep a fixed list, keep `[]` to clear it.
+Remove the key to derive the list from `webUrl`, write the list to keep a fixed list, keep `[]` to clear it (from 1.37.0, `[]` clears the lists only with `reconciliationStrategy: full`).
 
 **`KeycloakRealmComponent` with `parentRef`** ([#423](https://github.com/epam/edp-keycloak-operator/issues/423))
 
