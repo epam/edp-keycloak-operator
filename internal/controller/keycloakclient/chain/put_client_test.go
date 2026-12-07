@@ -1516,14 +1516,15 @@ func deepCopyClientRepresentation(t *testing.T, rep keycloakapi.ClientRepresenta
 	return out
 }
 
-// serveExisting runs PutClient against an existing client and reports whether UpdateClient was called.
+// serveExisting runs PutClient against an existing client. wantUpdate sets whether UpdateClient must be called;
+// the returned body is the UpdateClient argument, nil when no update was expected.
 func serveExisting(
 	t *testing.T,
 	cr *keycloakApi.KeycloakClient,
 	existing *keycloakapi.ClientRepresentation,
 	wantUpdate bool,
 	updateErr error,
-) (*keycloakApi.KeycloakClient, error) {
+) (*keycloakApi.KeycloakClient, *keycloakapi.ClientRepresentation, error) {
 	t.Helper()
 
 	s := runtime.NewScheme()
@@ -1547,8 +1548,14 @@ func serveExisting(
 		Return(existing, (*keycloakapi.Response)(nil), nil).
 		Once()
 
+	var sent *keycloakapi.ClientRepresentation
+
 	if wantUpdate {
 		clientsMock.On("UpdateClient", testifymock.Anything, "realm", "123", testifymock.Anything).
+			Run(func(args testifymock.Arguments) {
+				body := args.Get(3).(keycloakapi.ClientRepresentation)
+				sent = &body
+			}).
 			Return((*keycloakapi.Response)(nil), updateErr).
 			Once()
 	}
@@ -1568,7 +1575,7 @@ func serveExisting(
 	err := NewPutClient(kc, k8sClient, refMock).
 		Serve(ctrl.LoggerInto(context.Background(), logr.Discard()), cr, "realm", &ClientContext{})
 
-	return cr, err
+	return cr, sent, err
 }
 
 func TestPutClient_Serve_SkipsUpdateWhenConverged(t *testing.T) {
@@ -1730,7 +1737,7 @@ func TestPutClient_Serve_SkipsUpdateWhenConverged(t *testing.T) {
 				tt.existing(existing)
 			}
 
-			got, err := serveExisting(t, cr, existing, false, nil)
+			got, _, err := serveExisting(t, cr, existing, false, nil)
 			require.NoError(t, err)
 			require.Equal(t, tt.wantHash, got.Status.ConfigSecretsHash)
 		})
@@ -1875,7 +1882,7 @@ func TestPutClient_Serve_UpdatesWhenNeeded(t *testing.T) {
 				tt.existing(existing)
 			}
 
-			_, err := serveExisting(t, cr, existing, true, nil)
+			_, _, err := serveExisting(t, cr, existing, true, nil)
 			require.NoError(t, err)
 		})
 	}
@@ -1888,9 +1895,246 @@ func TestPutClient_Serve_UpdateErrorKeepsHash(t *testing.T) {
 	cr.Status.ObservedGeneration = 1
 	cr.Status.ConfigSecretsHash = "old"
 
-	_, err := serveExisting(t, cr, existingFor(t, cr), true, errors.New("update failed"))
+	_, _, err := serveExisting(t, cr, existingFor(t, cr), true, errors.New("update failed"))
 	require.Error(t, err)
 	require.Equal(t, "old", cr.Status.ConfigSecretsHash)
+}
+
+func TestPutClient_Serve_AddOnlyKeepsUnlistedURIs(t *testing.T) {
+	t.Parallel()
+
+	const (
+		uriA = "https://example.com/a"
+		uriB = "https://b.example.com/*"
+		uriC = "https://c.example.com/*"
+		orgA = "https://example.com"
+		orgB = "https://b.example.com"
+		orgC = "https://c.example.com"
+	)
+
+	tests := []struct {
+		name             string
+		mutateCR         func(cr *keycloakApi.KeycloakClient)
+		existing         func(rep *keycloakapi.ClientRepresentation)
+		wantUpdate       bool
+		wantRedirectUris []string
+		wantWebOrigins   []string
+		wantListsOmitted bool
+	}{
+		{
+			name: "spec subset of Keycloak: no PUT",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = ptr.To([]string{uriA})
+				cr.Spec.WebOrigins = ptr.To([]string{orgA})
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriA, uriB})
+				rep.WebOrigins = ptr.To([]string{orgA, orgB})
+			},
+		},
+		{
+			name: "spec adds an entry: PUT carries the union",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = ptr.To([]string{uriA, uriC})
+				cr.Spec.WebOrigins = ptr.To([]string{orgA, orgC})
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriA, uriB})
+				rep.WebOrigins = ptr.To([]string{orgA, orgB})
+			},
+			wantUpdate:       true,
+			wantRedirectUris: []string{uriA, uriB, uriC},
+			wantWebOrigins:   []string{orgA, orgB, orgC},
+		},
+		{
+			name: "empty spec lists: no PUT",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = ptr.To([]string{})
+				cr.Spec.WebOrigins = ptr.To([]string{})
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriA, uriB})
+				rep.WebOrigins = ptr.To([]string{orgA, orgB})
+			},
+		},
+		{
+			name: "generation change: PUT keeps Keycloak entries",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = ptr.To([]string{uriA})
+				cr.Spec.WebOrigins = ptr.To([]string{orgA})
+				cr.Status.ObservedGeneration = 1
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriA, uriB})
+				rep.WebOrigins = ptr.To([]string{orgA, orgB})
+			},
+			wantUpdate:       true,
+			wantRedirectUris: []string{uriA, uriB},
+			wantWebOrigins:   []string{orgA, orgB},
+		},
+		{
+			name: "secrets hash change: PUT keeps Keycloak entries",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = ptr.To([]string{uriA})
+				cr.Spec.WebOrigins = ptr.To([]string{orgA})
+				cr.Status.ConfigSecretsHash = "stale"
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriA, uriB})
+				rep.WebOrigins = ptr.To([]string{orgA, orgB})
+			},
+			wantUpdate:       true,
+			wantRedirectUris: []string{uriA, uriB},
+			wantWebOrigins:   []string{orgA, orgB},
+		},
+		{
+			name: "other field drift: PUT keeps Keycloak entries",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = ptr.To([]string{uriA})
+				cr.Spec.WebOrigins = ptr.To([]string{orgA})
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.Description = ptr.To("drift")
+				rep.RedirectUris = ptr.To([]string{uriA, uriB})
+				rep.WebOrigins = ptr.To([]string{orgA, orgB})
+			},
+			wantUpdate:       true,
+			wantRedirectUris: []string{uriA, uriB},
+			wantWebOrigins:   []string{orgA, orgB},
+		},
+		{
+			name: "empty spec lists with generation change: PUT keeps Keycloak entries",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = ptr.To([]string{})
+				cr.Spec.WebOrigins = ptr.To([]string{})
+				cr.Status.ObservedGeneration = 1
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriA, uriB})
+				rep.WebOrigins = ptr.To([]string{orgA, orgB})
+			},
+			wantUpdate:       true,
+			wantRedirectUris: []string{uriA, uriB},
+			wantWebOrigins:   []string{orgA, orgB},
+		},
+		{
+			name: "blank spec entry is ignored: no PUT",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = ptr.To([]string{" ", uriA})
+				cr.Spec.WebOrigins = ptr.To([]string{" ", orgA})
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriA, uriB})
+				rep.WebOrigins = ptr.To([]string{orgA, orgB})
+			},
+		},
+		{
+			name: "derived webUrl values are added to Keycloak entries",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = nil
+				cr.Spec.WebOrigins = nil
+				cr.Spec.WebUrl = "https://u.example.com"
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriB})
+				rep.WebOrigins = ptr.To([]string{orgB})
+			},
+			wantUpdate:       true,
+			wantRedirectUris: []string{uriB, "https://u.example.com/*"},
+			wantWebOrigins:   []string{orgB, "https://u.example.com"},
+		},
+		{
+			name: "derived webUrl values already in Keycloak: no PUT",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = nil
+				cr.Spec.WebOrigins = nil
+				cr.Spec.WebUrl = "https://u.example.com"
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriB, "https://u.example.com/*"})
+				rep.WebOrigins = ptr.To([]string{orgB, "https://u.example.com"})
+			},
+		},
+		{
+			name: "spec lists absent and no webUrl: forced PUT omits both lists",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = nil
+				cr.Spec.WebOrigins = nil
+				cr.Spec.WebUrl = ""
+				cr.Status.ObservedGeneration = 1
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriA, uriB})
+				rep.WebOrigins = ptr.To([]string{orgA, orgB})
+			},
+			wantUpdate:       true,
+			wantListsOmitted: true,
+		},
+		{
+			name: "Keycloak lists absent: PUT carries the spec lists",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = ptr.To([]string{uriA})
+				cr.Spec.WebOrigins = ptr.To([]string{orgA})
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = nil
+				rep.WebOrigins = nil
+			},
+			wantUpdate:       true,
+			wantRedirectUris: []string{uriA},
+			wantWebOrigins:   []string{orgA},
+		},
+		{
+			name: "duplicate spec entries: PUT carries each entry once",
+			mutateCR: func(cr *keycloakApi.KeycloakClient) {
+				cr.Spec.RedirectUris = ptr.To([]string{uriC, uriC})
+				cr.Spec.WebOrigins = ptr.To([]string{orgC, orgC})
+			},
+			existing: func(rep *keycloakapi.ClientRepresentation) {
+				rep.RedirectUris = ptr.To([]string{uriA})
+				rep.WebOrigins = ptr.To([]string{orgA})
+			},
+			wantUpdate:       true,
+			wantRedirectUris: []string{uriA, uriC},
+			wantWebOrigins:   []string{orgA, orgC},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			cr := idempotencyCR()
+			cr.Spec.ReconciliationStrategy = keycloakApi.ReconciliationStrategyAddOnly
+			tt.mutateCR(cr)
+
+			existing := existingFor(t, cr)
+			tt.existing(existing)
+
+			_, sent, err := serveExisting(t, cr, existing, tt.wantUpdate, nil)
+			require.NoError(t, err)
+
+			if !tt.wantUpdate {
+				require.Nil(t, sent)
+
+				return
+			}
+
+			require.NotNil(t, sent)
+
+			if tt.wantListsOmitted {
+				require.Nil(t, sent.RedirectUris)
+				require.Nil(t, sent.WebOrigins)
+
+				return
+			}
+
+			require.NotNil(t, sent.RedirectUris)
+			require.NotNil(t, sent.WebOrigins)
+			require.ElementsMatch(t, tt.wantRedirectUris, *sent.RedirectUris)
+			require.ElementsMatch(t, tt.wantWebOrigins, *sent.WebOrigins)
+		})
+	}
 }
 
 func TestPutClient_Serve_StampsHashOnCreate(t *testing.T) {

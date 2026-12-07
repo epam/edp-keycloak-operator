@@ -127,6 +127,12 @@ func (h *PutClient) putKeycloakClient(ctx context.Context, keycloakClient *keycl
 
 		clientUUID := *existingClient.Id
 
+		// addOnly: send Keycloak's entries plus the spec's; the PUT is skipped when the spec is a subset.
+		if keycloakClient.GetReconciliationStrategy() == keycloakApi.ReconciliationStrategyAddOnly {
+			clientRep.RedirectUris = addOnlyUnion(existingClient.RedirectUris, clientRep.RedirectUris)
+			clientRep.WebOrigins = addOnlyUnion(existingClient.WebOrigins, clientRep.WebOrigins)
+		}
+
 		needsUpdate := helper.SpecChanged(keycloakClient.Generation, keycloakClient.Status.ObservedGeneration) ||
 			newHash != keycloakClient.Status.ConfigSecretsHash ||
 			!clientMatchesSpec(existingClient, &clientRep)
@@ -377,7 +383,8 @@ func convertSpecToClientRepresentation(
 	}
 
 	// RedirectUris, WebOrigins: nil derives from WebUrl, or omits the key so Keycloak keeps its list.
-	// Non-nil, including empty: sent as-is; an empty list clears it in Keycloak.
+	// Non-nil, including empty: copied as-is. putKeycloakClient merges the Keycloak list in under addOnly;
+	// otherwise an empty list clears it in Keycloak.
 	if spec.RedirectUris != nil {
 		uris := make([]string, len(*spec.RedirectUris))
 		copy(uris, *spec.RedirectUris)
@@ -523,6 +530,27 @@ func isJavaWhitespace(r rune) bool {
 	}
 
 	return unicode.In(r, unicode.Zs, unicode.Zl, unicode.Zp)
+}
+
+// addOnlyUnion returns existing followed by each non-blank desired entry it lacks; nil desired returns nil.
+func addOnlyUnion(existing, desired *[]string) *[]string {
+	if desired == nil {
+		return nil
+	}
+
+	have := ptr.Deref(existing, nil)
+	out := make([]string, 0, len(have)+len(*desired))
+	out = append(out, have...)
+
+	for _, entry := range *desired {
+		if isJavaBlank(entry) || slices.Contains(out, entry) {
+			continue
+		}
+
+		out = append(out, entry)
+	}
+
+	return &out
 }
 
 // stringSetsEqual compares as sets; blank entries in desired are dropped (Keycloak filterEmptyValues, String.isBlank).

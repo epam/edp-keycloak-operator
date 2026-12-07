@@ -134,6 +134,9 @@ type KeycloakClientSpec struct {
 	// Relative path can be specified too, such as /my/relative/path/*. Relative paths are relative to the client root URL.
 	// Omit the field to use spec.webUrl + "/*"; without spec.webUrl Keycloak keeps its current list.
 	// Set it to an empty list to remove every redirect URI.
+	// With reconciliationStrategy addOnly, the listed URIs are added, URIs Keycloak already holds are kept,
+	// and an empty list changes nothing. The value derived from spec.webUrl is added the same way;
+	// after a spec.webUrl change the old derived value stays.
 	// +nullable
 	// +optional
 	// +kubebuilder:example={"https://example.com/*", "/my/relative/path/*"}
@@ -145,6 +148,9 @@ type KeycloakClientSpec struct {
 	// Omit the field to use spec.webUrl; with the defaulting webhook enabled, [spec.webUrl] is written into the spec.
 	// Without spec.webUrl Keycloak keeps its current list.
 	// Set it to an empty list to remove every origin.
+	// With reconciliationStrategy addOnly, the listed origins are added, origins Keycloak already holds are kept,
+	// and an empty list changes nothing. The value derived from spec.webUrl is added the same way;
+	// after a spec.webUrl change the old derived value stays.
 	// +nullable
 	// +optional
 	// +kubebuilder:example={"https://example.com/*"}
