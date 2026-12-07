@@ -9,6 +9,7 @@ import (
 	k8sErrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/utils/ptr"
 
 	"github.com/epam/edp-keycloak-operator/api/common"
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
@@ -33,7 +34,7 @@ var _ = Describe("KeycloakClientScope controller", Ordered, func() {
 				Description: "Group Membership",
 				Attributes:  map[string]string{"include.in.token.scope": "true"},
 				Type:        keycloakApi.KeycloakClientScopeTypeOptional,
-				ProtocolMappers: []keycloakApi.ProtocolMapper{{
+				ProtocolMappers: &[]keycloakApi.ProtocolMapper{{
 					Name:           "groups",
 					Protocol:       "openid-connect",
 					ProtocolMapper: "oidc-group-membership-mapper",
@@ -136,7 +137,7 @@ var _ = Describe("KeycloakClientScope controller", Ordered, func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "test-client-scope"}, scope)).Should(Succeed())
 
 		By("Updating protocol mappers: replace with two new mappers")
-		scope.Spec.ProtocolMappers = []keycloakApi.ProtocolMapper{
+		scope.Spec.ProtocolMappers = &[]keycloakApi.ProtocolMapper{
 			{
 				Name:           "groups-updated",
 				Protocol:       "openid-connect",
@@ -188,10 +189,10 @@ var _ = Describe("KeycloakClientScope controller", Ordered, func() {
 			g.Expect(mapperNames).Should(ContainElements("groups-updated", "audience-mapper"))
 		}, timeout, interval).Should(Succeed())
 
-		By("Removing all protocol mappers")
+		By("Removing all protocol mappers with an empty list")
 		updatableScope := &keycloakApi.KeycloakClientScope{}
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: "test-client-scope"}, updatableScope)).Should(Succeed())
-		updatableScope.Spec.ProtocolMappers = nil
+		updatableScope.Spec.ProtocolMappers = ptr.To([]keycloakApi.ProtocolMapper{})
 		Expect(k8sClient.Update(ctx, updatableScope)).Should(Succeed())
 
 		Eventually(func(g Gomega) {

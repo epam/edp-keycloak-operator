@@ -5021,7 +5021,9 @@ Deprecated: Use Type: default instead.<br/>
         <td><b><a href="#keycloakclientscopespecprotocolmappersindex">protocolMappers</a></b></td>
         <td>[]object</td>
         <td>
-          ProtocolMappers is a list of protocol mappers assigned to client scope.<br/>
+          ProtocolMappers is a list of protocol mappers assigned to client scope.
+Omit the field or set it to null to leave the client scope's protocol mappers unmanaged; set it to an
+empty list to remove every protocol mapper. When set, a mapper not listed is removed.<br/>
         </td>
         <td>false</td>
       </tr><tr>

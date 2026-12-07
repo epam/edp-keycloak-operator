@@ -24,7 +24,7 @@ const (
 func groupsMapperScope(config map[string]string) *keycloakApi.KeycloakClientScope {
 	scope := &keycloakApi.KeycloakClientScope{}
 	scope.Status.ID = testScopeID
-	scope.Spec.ProtocolMappers = []keycloakApi.ProtocolMapper{
+	scope.Spec.ProtocolMappers = &[]keycloakApi.ProtocolMapper{
 		{
 			Name:           testMapperName,
 			Protocol:       testProtocolOIDC,
@@ -80,17 +80,82 @@ func TestSyncProtocolMappers_Serve_Success(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestSyncProtocolMappers_Serve_NoMappers(t *testing.T) {
+func TestSyncProtocolMappers_Serve_NilMappersNoKeycloakCall(t *testing.T) {
+	// The mock has no expectations: any Keycloak call fails the test.
 	mockScopes := mocks.NewMockClientScopesClient(t)
 	kClient := &keycloakapi.KeycloakClient{ClientScopes: mockScopes}
 
 	scope := &keycloakApi.KeycloakClientScope{}
 	scope.Status.ID = testScopeID
 
-	// No existing mappers
+	h := NewSyncProtocolMappers(kClient)
+	err := h.Serve(context.Background(), scope, testRealmName)
+	require.NoError(t, err)
+}
+
+func TestSyncProtocolMappers_Serve_EmptyListDeletesEveryLiveMapper(t *testing.T) {
+	mockScopes := mocks.NewMockClientScopesClient(t)
+	kClient := &keycloakapi.KeycloakClient{ClientScopes: mockScopes}
+
+	scope := &keycloakApi.KeycloakClientScope{}
+	scope.Status.ID = testScopeID
+	scope.Spec.ProtocolMappers = ptr.To([]keycloakApi.ProtocolMapper{})
+
 	mockScopes.EXPECT().GetClientScopeProtocolMappers(
 		context.Background(), testRealmName, testScopeID,
-	).Return(nil, nil, nil)
+	).Return([]keycloakapi.ProtocolMapperRepresentation{
+		{Id: ptr.To("managed-id"), Name: ptr.To("managed")},
+		{Id: ptr.To("hand-id"), Name: ptr.To("hand")},
+	}, nil, nil)
+
+	mockScopes.EXPECT().DeleteClientScopeProtocolMapper(
+		context.Background(), testRealmName, testScopeID, "managed-id",
+	).Return(nil, nil).Once()
+
+	mockScopes.EXPECT().DeleteClientScopeProtocolMapper(
+		context.Background(), testRealmName, testScopeID, "hand-id",
+	).Return(nil, nil).Once()
+
+	h := NewSyncProtocolMappers(kClient)
+	err := h.Serve(context.Background(), scope, testRealmName)
+	require.NoError(t, err)
+}
+
+func TestSyncProtocolMappers_Serve_EmptyListNoLiveMappers(t *testing.T) {
+	// The mock has no write expectations: only the GET is allowed.
+	mockScopes := mocks.NewMockClientScopesClient(t)
+	kClient := &keycloakapi.KeycloakClient{ClientScopes: mockScopes}
+
+	scope := &keycloakApi.KeycloakClientScope{}
+	scope.Status.ID = testScopeID
+	scope.Spec.ProtocolMappers = ptr.To([]keycloakApi.ProtocolMapper{})
+
+	mockScopes.EXPECT().GetClientScopeProtocolMappers(
+		context.Background(), testRealmName, testScopeID,
+	).Return(nil, nil, nil).Once()
+
+	h := NewSyncProtocolMappers(kClient)
+	err := h.Serve(context.Background(), scope, testRealmName)
+	require.NoError(t, err)
+}
+
+func TestSyncProtocolMappers_Serve_InSyncListDeletesUnlisted(t *testing.T) {
+	mockScopes := mocks.NewMockClientScopesClient(t)
+	kClient := &keycloakapi.KeycloakClient{ClientScopes: mockScopes}
+
+	scope := groupsMapperScope(map[string]string{"claim.name": "groups"})
+
+	mockScopes.EXPECT().GetClientScopeProtocolMappers(
+		context.Background(), testRealmName, testScopeID,
+	).Return([]keycloakapi.ProtocolMapperRepresentation{
+		groupsMapperRepr(map[string]string{"claim.name": "groups"}),
+		{Id: ptr.To("hand-id"), Name: ptr.To("hand")},
+	}, nil, nil)
+
+	// No create or update expectations: the listed mapper is in sync.
+	mockScopes.EXPECT().DeleteClientScopeProtocolMapper(
+		context.Background(), testRealmName, testScopeID, "hand-id",
+	).Return(nil, nil).Once()
 
 	h := NewSyncProtocolMappers(kClient)
 	err := h.Serve(context.Background(), scope, testRealmName)
@@ -103,6 +168,7 @@ func TestSyncProtocolMappers_Serve_GetMappersError(t *testing.T) {
 
 	scope := &keycloakApi.KeycloakClientScope{}
 	scope.Status.ID = testScopeID
+	scope.Spec.ProtocolMappers = ptr.To([]keycloakApi.ProtocolMapper{})
 
 	mockScopes.EXPECT().GetClientScopeProtocolMappers(
 		context.Background(), testRealmName, testScopeID,
@@ -120,6 +186,7 @@ func TestSyncProtocolMappers_Serve_DeleteMapperError(t *testing.T) {
 
 	scope := &keycloakApi.KeycloakClientScope{}
 	scope.Status.ID = testScopeID
+	scope.Spec.ProtocolMappers = ptr.To([]keycloakApi.ProtocolMapper{})
 
 	mockScopes.EXPECT().GetClientScopeProtocolMappers(
 		context.Background(), testRealmName, testScopeID,
@@ -143,6 +210,7 @@ func TestSyncProtocolMappers_Serve_NilMapperID(t *testing.T) {
 
 	scope := &keycloakApi.KeycloakClientScope{}
 	scope.Status.ID = testScopeID
+	scope.Spec.ProtocolMappers = ptr.To([]keycloakApi.ProtocolMapper{})
 
 	// Existing mapper with nil ID should be skipped
 	mockScopes.EXPECT().GetClientScopeProtocolMappers(
@@ -275,7 +343,7 @@ func TestSyncProtocolMappers_Serve_CreateMapperError(t *testing.T) {
 
 	scope := &keycloakApi.KeycloakClientScope{}
 	scope.Status.ID = testScopeID
-	scope.Spec.ProtocolMappers = []keycloakApi.ProtocolMapper{
+	scope.Spec.ProtocolMappers = &[]keycloakApi.ProtocolMapper{
 		{
 			Name:           "mapper",
 			Protocol:       testProtocolOIDC,

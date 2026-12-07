@@ -608,9 +608,13 @@ func (in *KeycloakClientScopeSpec) DeepCopyInto(out *KeycloakClientScopeSpec) {
 	}
 	if in.ProtocolMappers != nil {
 		in, out := &in.ProtocolMappers, &out.ProtocolMappers
-		*out = make([]ProtocolMapper, len(*in))
-		for i := range *in {
-			(*in)[i].DeepCopyInto(&(*out)[i])
+		*out = new([]ProtocolMapper)
+		if **in != nil {
+			in, out := *in, *out
+			*out = make([]ProtocolMapper, len(*in))
+			for i := range *in {
+				(*in)[i].DeepCopyInto(&(*out)[i])
+			}
 		}
 	}
 }

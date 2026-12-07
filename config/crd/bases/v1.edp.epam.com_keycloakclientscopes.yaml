@@ -67,8 +67,10 @@ spec:
                   supplied by this client scope.
                 type: string
               protocolMappers:
-                description: ProtocolMappers is a list of protocol mappers assigned
-                  to client scope.
+                description: |-
+                  ProtocolMappers is a list of protocol mappers assigned to client scope.
+                  Omit the field or set it to null to leave the client scope's protocol mappers unmanaged; set it to an
+                  empty list to remove every protocol mapper. When set, a mapper not listed is removed.
                 items:
                   properties:
                     config:
