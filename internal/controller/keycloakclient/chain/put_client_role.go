@@ -133,7 +133,7 @@ func (h *PutClientRole) putKeycloakClientRole(ctx context.Context, keycloakClien
 			continue
 		}
 
-		if err := h.syncRoleComposites(ctx, realmName, keycloakClient.Spec.ClientId, clientUUID, role); err != nil {
+		if err := h.syncRoleComposites(ctx, realmName, keycloakClient.Spec.ClientId, clientUUID, role, addOnly); err != nil {
 			return fmt.Errorf("unable to sync composites for role %s: %w", role.Name, err)
 		}
 	}
@@ -147,6 +147,7 @@ func (h *PutClientRole) syncRoleComposites(
 	ctx context.Context,
 	realmName, clientID, clientUUID string,
 	role keycloakApi.ClientRole,
+	addOnly bool,
 ) error {
 	// Get existing composites
 	existingComposites, _, err := h.kClient.Clients.GetClientRoleComposites(ctx, realmName, clientUUID, role.Name)
@@ -188,18 +189,20 @@ func (h *PutClientRole) syncRoleComposites(
 		}
 	}
 
-	// Remove extra composites
-	var toRemove []keycloakapi.RoleRepresentation
+	// Remove extra composites (unless addOnly)
+	if !addOnly {
+		var toRemove []keycloakapi.RoleRepresentation
 
-	for name, compositeRole := range existingCompositeMap {
-		if !desiredComposites[name] {
-			toRemove = append(toRemove, compositeRole)
+		for name, compositeRole := range existingCompositeMap {
+			if !desiredComposites[name] {
+				toRemove = append(toRemove, compositeRole)
+			}
 		}
-	}
 
-	if len(toRemove) > 0 {
-		if _, err := h.kClient.Clients.DeleteClientRoleComposites(ctx, realmName, clientUUID, role.Name, toRemove); err != nil {
-			return fmt.Errorf("unable to delete composites from role %s: %w", role.Name, err)
+		if len(toRemove) > 0 {
+			if _, err := h.kClient.Clients.DeleteClientRoleComposites(ctx, realmName, clientUUID, role.Name, toRemove); err != nil {
+				return fmt.Errorf("unable to delete composites from role %s: %w", role.Name, err)
+			}
 		}
 	}
 
