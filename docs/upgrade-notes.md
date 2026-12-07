@@ -186,6 +186,12 @@ kubectl get keycloakclients -A -o json | jq -r '.items[] | select(.spec.protocol
 
 The query also lists clients that had no protocol mappers to lose. Check the protocol mappers of each listed client in Keycloak. Add the missing mappers in Keycloak, or list in `spec.protocolMappers` every mapper the client keeps: a set list removes the mappers it does not name unless `reconciliationStrategy` is `addOnly`.
 
+**`KeycloakClient` protocol mapper writes**
+
+1.36.x and earlier removed config keys added in Keycloak to a listed mapper; 1.33.0 to 1.36.x also wrote every listed mapper on every reconcile. 1.37.0 writes a listed mapper only when a listed field differs or the spec changes. A key added in Keycloak to a listed mapper stays until the next spec edit.
+
+A cleared or stale `status.observedGeneration` writes every listed mapper once. A `protocol` change of an existing mapper is not applied: Keycloak keeps the old `protocol`; delete and re-create the mapper. Values of `userinfo.token.claim` and `introspection.token.claim` other than lowercase `true` or `false` are written on every reconcile; use lowercase.
+
 **`KeycloakClientScope` without `spec.protocolMappers`**
 
 1.36.0 and earlier removed every protocol mapper of such a client scope, also mappers added in Keycloak. 1.37.0 does not manage an omitted list. It does not restore the mappers that earlier versions removed. Removing the field from a spec keeps the mappers it created. Write `protocolMappers: []` to remove all; Helm drops `[]`: pass `--set-json`.
