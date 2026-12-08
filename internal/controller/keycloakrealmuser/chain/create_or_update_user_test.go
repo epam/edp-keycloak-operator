@@ -35,10 +35,7 @@ func createRep(enabled *bool) keycloakapi.UserRepresentation {
 		Username:        ptr.To(testUsername),
 		Enabled:         enabled,
 		EmailVerified:   ptr.To(false),
-		FirstName:       ptr.To(""),
-		LastName:        ptr.To(""),
 		RequiredActions: ptr.To([]string(nil)),
-		Email:           ptr.To(""),
 	}
 }
 
@@ -94,6 +91,61 @@ func updateRepEmailVerified(emailVerified *bool) *keycloakapi.UserRepresentation
 	return rep
 }
 
+const (
+	fetchedFirstName = "Ext"
+	fetchedLastName  = "Person"
+	fetchedEmail     = "ext@example.com"
+)
+
+func stringsUser(strategy string, firstName, lastName, email *string) *keycloakApi.KeycloakRealmUser {
+	user := enabledUser(nil)
+	user.Spec.ReconciliationStrategy = strategy
+	user.Spec.FirstName = firstName
+	user.Spec.LastName = lastName
+	user.Spec.Email = email
+
+	return user
+}
+
+func existingRepStrings() *keycloakapi.UserRepresentation {
+	rep := existingRep(nil)
+	rep.FirstName = ptr.To(fetchedFirstName)
+	rep.LastName = ptr.To(fetchedLastName)
+	rep.Email = ptr.To(fetchedEmail)
+
+	return rep
+}
+
+func updateRepStrings(firstName, lastName, email *string) *keycloakapi.UserRepresentation {
+	rep := updateRep(nil)
+	rep.FirstName = firstName
+	rep.LastName = lastName
+	rep.Email = email
+
+	return rep
+}
+
+func TestSpecOrFetched(t *testing.T) {
+	tests := []struct {
+		name    string
+		spec    *string
+		fetched *string
+		want    *string
+	}{
+		{name: "both nil", want: nil},
+		{name: "spec nil keeps fetched", fetched: ptr.To("x"), want: ptr.To("x")},
+		{name: "empty spec replaces fetched", spec: ptr.To(""), fetched: ptr.To("x"), want: ptr.To("")},
+		{name: "set spec replaces fetched", spec: ptr.To("y"), fetched: ptr.To("x"), want: ptr.To("y")},
+		{name: "set spec without fetched", spec: ptr.To("y"), want: ptr.To("y")},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, specOrFetched(tt.spec, tt.fetched))
+		})
+	}
+}
+
 func TestCreateOrUpdateUser_Serve(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -111,9 +163,9 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				},
 				Spec: keycloakApi.KeycloakRealmUserSpec{
 					Username:      testUsername,
-					Email:         "test@example.com",
-					FirstName:     "Test",
-					LastName:      "User",
+					Email:         ptr.To("test@example.com"),
+					FirstName:     ptr.To("Test"),
+					LastName:      ptr.To("User"),
 					Enabled:       ptr.To(true),
 					EmailVerified: ptr.To(true),
 				},
@@ -153,10 +205,7 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 					Username:        ptr.To(testUsername),
 					Enabled:         ptr.To(true),
 					EmailVerified:   ptr.To(false),
-					FirstName:       ptr.To(""),
-					LastName:        ptr.To(""),
 					RequiredActions: ptr.To([]string{"UPDATE_PASSWORD", "VERIFY_EMAIL"}),
-					Email:           ptr.To(""),
 				}).Return(createdResponse("user-456"), nil)
 			},
 			wantErr:    require.NoError,
@@ -171,9 +220,9 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				},
 				Spec: keycloakApi.KeycloakRealmUserSpec{
 					Username:      testUsername,
-					Email:         "updated@example.com",
-					FirstName:     "Updated",
-					LastName:      "User",
+					Email:         ptr.To("updated@example.com"),
+					FirstName:     ptr.To("Updated"),
+					LastName:      ptr.To("User"),
 					Enabled:       ptr.To(true),
 					EmailVerified: ptr.To(true),
 				},
@@ -224,10 +273,7 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, keycloakapi.UserRepresentation{
 					Id:              ptr.To(existingUserID),
 					Username:        ptr.To(testUsername),
-					FirstName:       ptr.To(""),
-					LastName:        ptr.To(""),
 					RequiredActions: ptr.To([]string{"VERIFY_EMAIL", "UPDATE_PASSWORD"}),
-					Email:           ptr.To(""),
 				}).Return(nil, nil)
 			},
 			wantErr:    require.NoError,
@@ -362,10 +408,7 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 					Username:        ptr.To(testUsername),
 					Enabled:         ptr.To(true),
 					EmailVerified:   ptr.To(false),
-					FirstName:       ptr.To(""),
-					LastName:        ptr.To(""),
 					RequiredActions: ptr.To([]string(nil)),
-					Email:           ptr.To(""),
 					Attributes:      &attrs,
 				}).Return(createdResponse("user-attr-123"), nil)
 			},
@@ -400,10 +443,7 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, keycloakapi.UserRepresentation{
 					Id:              ptr.To(existingUserID),
 					Username:        ptr.To(testUsername),
-					FirstName:       ptr.To(""),
-					LastName:        ptr.To(""),
 					RequiredActions: ptr.To([]string(nil)),
-					Email:           ptr.To(""),
 					Attributes:      &mergedAttrs,
 				}).Return(nil, nil)
 			},
@@ -443,10 +483,7 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, keycloakapi.UserRepresentation{
 					Id:              ptr.To(existingUserID),
 					Username:        ptr.To(testUsername),
-					FirstName:       ptr.To(""),
-					LastName:        ptr.To(""),
 					RequiredActions: ptr.To([]string(nil)),
-					Email:           ptr.To(""),
 					Attributes:      &mergedAttrs,
 				}).Return(nil, nil)
 			},
@@ -704,6 +741,147 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 			},
 			wantErr:    require.NoError,
 			expectedID: existingUserID,
+		},
+		{
+			name: "update - omitted email, firstName and lastName keep the fetched values",
+			user: stringsUser("", nil, nil, nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepStrings(), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepStrings(ptr.To(fetchedFirstName), ptr.To(fetchedLastName), ptr.To(fetchedEmail))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update - omitted strings keep the fetched values next to attributesV2",
+			user: func() *keycloakApi.KeycloakRealmUser {
+				u := stringsUser("", nil, nil, nil)
+				u.Spec.AttributesV2 = map[string][]string{"dept": {"engineering"}}
+
+				return u
+			}(),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepStrings(), nil, nil)
+
+				rep := updateRepStrings(ptr.To(fetchedFirstName), ptr.To(fetchedLastName), ptr.To(fetchedEmail))
+				rep.Attributes = &map[string][]string{"dept": {"engineering"}}
+
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, *rep).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update - set firstName is written, omitted lastName and email keep the fetched values",
+			user: stringsUser("", ptr.To("New"), nil, nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepStrings(), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepStrings(ptr.To("New"), ptr.To(fetchedLastName), ptr.To(fetchedEmail))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update - empty firstName clears the value",
+			user: stringsUser("", ptr.To(""), nil, nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepStrings(), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepStrings(ptr.To(""), ptr.To(fetchedLastName), ptr.To(fetchedEmail))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update - empty email clears the value",
+			user: stringsUser("", nil, nil, ptr.To("")),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepStrings(), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepStrings(ptr.To(fetchedFirstName), ptr.To(fetchedLastName), ptr.To(""))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update - omitted strings and nothing fetched send no strings",
+			user: stringsUser("", nil, nil, nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRep(nil), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, *updateRep(nil)).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update addOnly - omitted strings keep the fetched values",
+			user: stringsUser(keycloakApi.ReconciliationStrategyAddOnly, nil, nil, nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepStrings(), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepStrings(ptr.To(fetchedFirstName), ptr.To(fetchedLastName), ptr.To(fetchedEmail))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update addOnly - set lastName is written",
+			user: stringsUser(keycloakApi.ReconciliationStrategyAddOnly, nil, ptr.To("New"), nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepStrings(), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepStrings(ptr.To(fetchedFirstName), ptr.To("New"), ptr.To(fetchedEmail))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "create - omitted strings are not sent",
+			user: stringsUser("", nil, nil, nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(nil, nil, keycloakapi.ErrNotFound)
+				m.EXPECT().CreateUser(context.Background(), "test-realm", createRep(ptr.To(true))).
+					Return(createdResponse("user-s8"), nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: "user-s8",
+		},
+		{
+			name: "create - empty strings are sent",
+			user: stringsUser("", ptr.To(""), ptr.To(""), ptr.To("")),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(nil, nil, keycloakapi.ErrNotFound)
+
+				rep := createRep(ptr.To(true))
+				rep.FirstName = ptr.To("")
+				rep.LastName = ptr.To("")
+				rep.Email = ptr.To("")
+
+				m.EXPECT().CreateUser(context.Background(), "test-realm", rep).
+					Return(createdResponse("user-s8b"), nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: "user-s8b",
 		},
 	}
 

@@ -16,16 +16,23 @@ type KeycloakRealmUserSpec struct {
 	Username string `json:"username"`
 
 	// Email is a user email.
+	// Omitted: the operator does not change the email of an existing user.
+	// Set: written on create and on update. Set to an empty string to clear the value in Keycloak;
+	// a realm with registrationEmailAsUsername rejects an empty email.
 	// +optional
-	Email string `json:"email,omitempty"`
+	Email *string `json:"email,omitempty"`
 
 	// FirstName is a user first name.
+	// Omitted: the operator does not change the first name of an existing user.
+	// Set: written on create and on update. Set to an empty string to clear the value in Keycloak.
 	// +optional
-	FirstName string `json:"firstName,omitempty"`
+	FirstName *string `json:"firstName,omitempty"`
 
 	// LastName is a user last name.
+	// Omitted: the operator does not change the last name of an existing user.
+	// Set: written on create and on update. Set to an empty string to clear the value in Keycloak.
 	// +optional
-	LastName string `json:"lastName,omitempty"`
+	LastName *string `json:"lastName,omitempty"`
 
 	// Enabled is a user enabled flag.
 	// Omitted: a new user is created enabled; the operator does not change the flag of an existing user.

@@ -116,9 +116,9 @@ var _ = Describe("KeycloakRealmUser controller", Ordered, func() {
 					Name: KeycloakRealmCR,
 				},
 				Username:      "test-user",
-				Email:         "test-user@mail.com",
-				FirstName:     "test-first-name",
-				LastName:      "test-last-name",
+				Email:         ptr.To("test-user@mail.com"),
+				FirstName:     ptr.To("test-first-name"),
+				LastName:      ptr.To("test-last-name"),
 				Enabled:       ptr.To(true),
 				EmailVerified: ptr.To(true),
 				RequiredUserActions: []string{
@@ -265,9 +265,9 @@ var _ = Describe("KeycloakRealmUser controller", Ordered, func() {
 					Name: KeycloakRealmCR,
 				},
 				Username:  "test-user-with-password",
-				Email:     "test-user-with-password@mail.com",
-				FirstName: "test-first-name",
-				LastName:  "test-last-name",
+				Email:     ptr.To("test-user-with-password@mail.com"),
+				FirstName: ptr.To("test-first-name"),
+				LastName:  ptr.To("test-last-name"),
 				Enabled:   ptr.To(true),
 				PasswordSecret: &keycloakApi.PasswordSecret{
 					Name:      passwordSecret.Name,
@@ -299,7 +299,7 @@ var _ = Describe("KeycloakRealmUser controller", Ordered, func() {
 			g.Expect(err).ShouldNot(HaveOccurred())
 			g.Expect(foundUser).ShouldNot(BeNil())
 			g.Expect(*foundUser.Username).Should(Equal(user.Spec.Username))
-			g.Expect(*foundUser.Email).Should(Equal(user.Spec.Email))
+			g.Expect(*foundUser.Email).Should(Equal(ptr.Deref(user.Spec.Email, "")))
 		}, time.Minute, time.Second*5).Should(Succeed())
 	})
 	It("Should create KeycloakRealmUser with temporary password", func() {
@@ -315,9 +315,9 @@ var _ = Describe("KeycloakRealmUser controller", Ordered, func() {
 					Name: KeycloakRealmCR,
 				},
 				Username:  "test-user-with-temp-password",
-				Email:     "test-user-with-temp-password@mail.com",
-				FirstName: "test-first-name",
-				LastName:  "test-last-name",
+				Email:     ptr.To("test-user-with-temp-password@mail.com"),
+				FirstName: ptr.To("test-first-name"),
+				LastName:  ptr.To("test-last-name"),
 				Enabled:   ptr.To(true),
 				PasswordSecret: &keycloakApi.PasswordSecret{
 					Name:      userSecretName,
@@ -350,7 +350,7 @@ var _ = Describe("KeycloakRealmUser controller", Ordered, func() {
 			g.Expect(err).ShouldNot(HaveOccurred())
 			g.Expect(foundUser).ShouldNot(BeNil())
 			g.Expect(*foundUser.Username).Should(Equal(user.Spec.Username))
-			g.Expect(*foundUser.Email).Should(Equal(user.Spec.Email))
+			g.Expect(*foundUser.Email).Should(Equal(ptr.Deref(user.Spec.Email, "")))
 			// Temporary password should set UPDATE_PASSWORD required action
 			g.Expect(foundUser.RequiredActions).ShouldNot(BeNil())
 			g.Expect(*foundUser.RequiredActions).Should(ContainElement("UPDATE_PASSWORD"))
@@ -362,8 +362,8 @@ var _ = Describe("KeycloakRealmUser controller", Ordered, func() {
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: userCR}, user)).Should(Succeed())
 
 		By("Updating a parent KeycloakRealmUser")
-		user.Spec.FirstName = "new-first-name"
-		user.Spec.LastName = "new-last-name"
+		user.Spec.FirstName = ptr.To("new-first-name")
+		user.Spec.LastName = ptr.To("new-last-name")
 
 		Expect(k8sClient.Update(ctx, user)).Should(Succeed())
 		Eventually(func(g Gomega) {
@@ -1079,9 +1079,9 @@ var _ = Describe("KeycloakRealmUser passwordSecret source", Ordered, func() {
 			Spec: keycloakApi.KeycloakRealmUserSpec{
 				RealmRef:      common.RealmRef{Kind: keycloakApi.KeycloakRealmKind, Name: realmName},
 				Username:      name,
-				FirstName:     "Pw",
-				LastName:      "Source",
-				Email:         name + "@example.com",
+				FirstName:     ptr.To("Pw"),
+				LastName:      ptr.To("Source"),
+				Email:         ptr.To(name + "@example.com"),
 				EmailVerified: ptr.To(true),
 				KeepResource:  true,
 				PasswordSecret: &keycloakApi.PasswordSecret{
@@ -1162,7 +1162,7 @@ var _ = Describe("KeycloakRealmUser passwordSecret source", Ordered, func() {
 		name, userID := createUser("a", false)
 
 		events, err := resetEvents(userID).WritesDuring(ctx, 0, func() {
-			u := patchUser(name, func(u *keycloakApi.KeycloakRealmUser) { u.Spec.Email = "edited-" + u.Spec.Email })
+			u := patchUser(name, func(u *keycloakApi.KeycloakRealmUser) { u.Spec.Email = ptr.To("edited-" + ptr.Deref(u.Spec.Email, "")) })
 			awaitSynced(name, u.Generation)
 		})
 		Expect(err).ShouldNot(HaveOccurred())

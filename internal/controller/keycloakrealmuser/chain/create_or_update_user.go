@@ -47,10 +47,10 @@ func (h *CreateOrUpdateUser) Serve(
 			Username:        &userSpec.Username,
 			Enabled:         ptr.To(ptr.Deref(userSpec.Enabled, true)),
 			EmailVerified:   ptr.To(ptr.Deref(userSpec.EmailVerified, false)),
-			FirstName:       &userSpec.FirstName,
-			LastName:        &userSpec.LastName,
+			FirstName:       userSpec.FirstName,
+			LastName:        userSpec.LastName,
 			RequiredActions: &userSpec.RequiredUserActions,
-			Email:           &userSpec.Email,
+			Email:           userSpec.Email,
 		}
 
 		if len(userSpec.AttributesV2) > 0 {
@@ -82,10 +82,10 @@ func (h *CreateOrUpdateUser) Serve(
 	existing.Enabled = boolUpdate(userSpec.Enabled, existing.Enabled)
 
 	existing.EmailVerified = boolUpdate(userSpec.EmailVerified, existing.EmailVerified)
-	existing.FirstName = &userSpec.FirstName
-	existing.LastName = &userSpec.LastName
+	existing.FirstName = specOrFetched(userSpec.FirstName, existing.FirstName)
+	existing.LastName = specOrFetched(userSpec.LastName, existing.LastName)
 	existing.RequiredActions = &requiredActions
-	existing.Email = &userSpec.Email
+	existing.Email = specOrFetched(userSpec.Email, existing.Email)
 
 	if len(userSpec.AttributesV2) > 0 {
 		existing.Attributes = makeUserAttributes(existing.Attributes, userSpec.AttributesV2, addOnly)
@@ -109,6 +109,15 @@ func boolUpdate(spec, fetched *bool) *bool {
 	}
 
 	return spec
+}
+
+// specOrFetched returns the spec value when set, otherwise the value fetched from Keycloak.
+func specOrFetched(spec, fetched *string) *string {
+	if spec != nil {
+		return spec
+	}
+
+	return fetched
 }
 
 // makeUserAttributes merges desired attributes into existing ones respecting addOnly semantics.

@@ -7,6 +7,7 @@ spec:
     name: keycloakrealm-sample
     kind: KeycloakRealm
   username: "john.snow13"
+  # email, firstName, lastName: omitted, the operator does not change them in Keycloak; "" clears the value.
   firstName: "John"
   lastName: "Snow"
   email: "john.snow13@example.com"
