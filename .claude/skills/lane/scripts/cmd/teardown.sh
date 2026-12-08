@@ -10,7 +10,8 @@ lane.sh teardown <work>
   and <work>/image (the staged binaries).
   Runs on any branch; afterwards intake accepts another item in this checkout.
   CRDs: a crd item restores them from <src> only when no other live item namespace exists.
-  Prints the image helper command (an excluded command) and the user's namespace command.
+  Prints the image helper command (an excluded command), the user's namespace command, and the user's checkout
+  commands for their own terminal: worktree remove and branch -D (a linked worktree), or switch and branch -D.
   Leftovers: exit 1 (FAIL:leftovers); fix the cause named in the log and rerun.
 EOF
 }
@@ -100,5 +101,23 @@ cmd_teardown() {
   say "log: $LOG"
   say "NEXT=$HOME/$IMAGE_HELPER rm $IMAGE_REPO $SLUG $KIND_CLUSTER"
   if kube get ns "$NS" >/dev/null 2>&1; then say "user command: ! kubectl --context $CONTEXT delete ns $NS"; fi
+  teardown_checkout
   [ -z "$left" ] || fail leftovers "see $LOG"
+}
+
+# The worktree guard refuses git on the main checkout, user `!` commands included: these run in the user's terminal.
+teardown_checkout() {
+  local main def extra=""
+  main=$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir); main=${main%/.git}
+  say "user commands, in their own terminal, once the branch is merged or dropped:"
+  if [ "$main" != "$ROOT" ]; then
+    # A Claude Code worktree also holds its session branch worktree-<dir>.
+    git -C "$ROOT" rev-parse --verify -q "refs/heads/worktree-$(basename "$ROOT")" >/dev/null && extra=" worktree-$(basename "$ROOT")"
+    say "  git -C $main worktree remove --force $ROOT"
+    say "  git -C $main branch -D $BRANCH$extra"
+  else
+    def=$(git -C "$ROOT" symbolic-ref -q --short refs/remotes/origin/HEAD || echo origin/master)
+    say "  git -C $ROOT switch ${def#origin/}"
+    say "  git -C $ROOT branch -D $BRANCH"
+  fi
 }

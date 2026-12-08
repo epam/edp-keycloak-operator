@@ -5,8 +5,9 @@ tests_help() {
 lane.sh tests <work> [pkg ...]
   No packages: make test (full suite). Packages: go test <pkg ...> in <tree>, with envtest assets.
   Runs in the sandbox. Parallel runs are safe: the tests name their realms with a pid and time suffix.
+  Docs: regenerates ${DOC_FILES[*]} and compares them with the worktree, committed or not.
   Prints: RESULT=OK|FAIL, packages ok/fail, tests-exit, validate-docs exit, first-fail, log, port.
-  FAIL when a test fails, validate-docs fails, or validate-docs changes a tracked file.
+  FAIL when a test fails, the docs targets fail, or regenerating changes a docs file.
 EOF
 }
 
@@ -24,7 +25,7 @@ cmd_tests() {
     say "+ kubectl --context $CONTEXT -n $KC_NS port-forward svc/$KC_SVC <port>:$KC_PORT &"
     if [ $# -eq 0 ]; then say "+ make -C $TREE LOCALBIN=$ROOT/bin test $TEST_URL_VAR=http://localhost:<port>"
     else say "+ KUBEBUILDER_ASSETS=<envtest> $TEST_URL_VAR=http://localhost:<port> go -C $TREE test $*"; fi
-    say "+ make -C $TREE LOCALBIN=$ROOT/bin validate-docs"
+    say "+ make -C $TREE LOCALBIN=$ROOT/bin ${DOC_TARGETS[*]}; compare ${DOC_FILES[*]} with the worktree"
     return 0
   fi
 
@@ -48,10 +49,12 @@ cmd_tests() {
     env KUBEBUILDER_ASSETS="$assets" "$TEST_URL_VAR=$url" go -C "$TREE" test "$@" >>"$LOG" 2>&1 || rc=$?
   fi
 
+  # Docs check against the worktree; make validate-docs checks against the index.
   local before after docs_rc=0
-  before=$(git -C "$TREE" status --porcelain)
-  make -C "$TREE" LOCALBIN="$ROOT/bin" validate-docs >>"$LOG" 2>&1 || docs_rc=$?
-  after=$(git -C "$TREE" status --porcelain)
+  before=$(git -C "$TREE" hash-object -- "${DOC_FILES[@]}")
+  make -C "$TREE" LOCALBIN="$ROOT/bin" "${DOC_TARGETS[@]}" >>"$LOG" 2>&1 || docs_rc=$?
+  after=$(git -C "$TREE" hash-object -- "${DOC_FILES[@]}")
+  [ "$before" = "$after" ] || [ $docs_rc -ne 0 ] || docs_rc=1
   kill $pf_pid 2>/dev/null || true
   wait $pf_pid 2>/dev/null || true
   trap - EXIT
@@ -60,14 +63,14 @@ cmd_tests() {
   ok=$(grep -c '^ok ' "$LOG" || true)
   failc=$(grep -c -E '^(FAIL|--- FAIL)' "$LOG" || true)
   first=$(grep -m1 -E '^--- FAIL|^FAIL[[:space:]]|^FAIL$|^panic:' "$LOG" || true)
-  [ $rc -eq 0 ] && [ $docs_rc -eq 0 ] && [ "$before" = "$after" ] || result=FAIL
+  [ $rc -eq 0 ] && [ $docs_rc -eq 0 ] || result=FAIL
   ledger_row "$(current_step)" "script:tests-$n" - $(( (SECONDS - start) * 1000 )) - -
 
   say "RESULT=$result"
   say "packages: ok=$ok fail=$failc"
   say "tests-exit: $rc"
   say "validate-docs: $docs_rc"
-  [ "$before" = "$after" ] || say "tree-drift: validate-docs changed tracked files; commit the regenerated files, then rerun"
+  [ "$before" = "$after" ] || say "docs-drift: regenerating ${DOC_FILES[*]} changed them; keep the regenerated files, then rerun"
   [ -z "$first" ] || say "first-fail: $first"
   say "log: $LOG"
   say "port: $port"

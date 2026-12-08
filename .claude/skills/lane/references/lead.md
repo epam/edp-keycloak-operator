@@ -100,22 +100,20 @@ reconcile, data loss beyond stated limits, tests green on broken code)`.
 ## Fix round (step 7)
 
 One verdict table `verdicts-<round>.md` per review round; the first round holds every review of the frozen
-commit, the re-review is the next round. A fresh fixer applies every accepted row, wording included. Commit
-the round as one `fixup!` per target commit when the rows touch disjoint files; when a file changed in
-several target commits, one `fixup!` for the latest of them, and the verdict table names the earlier targets
-(a review fix lands in the later commit; the squash discards fixup bodies). `state set pre-fix-head=<HEAD
-before the round>`. Then:
+commit, the re-review is the next round. `state set pre-fix-head=<HEAD before the round>`. A fresh fixer
+applies every accepted row, wording included, and commits one `fixup!` per target commit (`roles/fixer.md`).
+Then:
 
 - production code changed: one re-review (above; its accepted findings go to a fresh fixer, whose commits
   get no third review), then `state set qa-run=<n + 1>` and one QA re-check (mode recheck) on the HEAD after
-  that fixer's commits: the rows the round touched, named from the verdict tables, plus a smoke set (one
+  that fixer's commits, built by the Lead (`lane.sh build <work> fix --run <n + 1>`, its `NEXT=`, the tag to
+  QA): the rows the round touched, named from the verdict tables, plus a smoke set (one
   error row, one OK row, one regression row). A re-check failure counts toward the QA cap: at the cap stop,
   else route it as a QA failure and repeat step 7 on the new commits.
 - no production-code change: the step 6 run stands; the A/B table names both hashes.
 
-Squash the fixups after the re-review and the re-check (`git-history.md` "Squash"); the tree stays
-equal to the one QA tested. Commit-message rows are applied after the squash, as a reword. Findings still
-open after the re-review go to the Approver.
+After the re-review and the re-check: `lane.sh squash <work>`, commit-message rows as `--reword`
+(`git-history.md` "Squash and reword"). Findings still open after the re-review go to the Approver.
 
 ## PR body (step 8)
 
@@ -142,6 +140,5 @@ history rewrite (rebase, reword, squash) update every hash in `state.md`, the tr
 After the PR URL: `state set pr=<url>`; tracker; the Cleanup question. When the user reports the merge:
 confirm it with `git -C <root> fetch origin` and the merged commit's patch-id against the final hashes in
 `state.md`; mark the task resolved in the tracker and `state.md`. The checkout and the branch are the
-user's: hand over `git -C <main> worktree remove .claude/worktrees/<slug>` and
-`git -C <main> branch -D <branch> worktree-<slug>`; a clone is removed; the main checkout goes back to the
-default branch.
+user's: hand over the checkout commands `lane.sh teardown` printed, verbatim, for the user's own terminal (the
+worktree guard refuses them in the session, `!` included).

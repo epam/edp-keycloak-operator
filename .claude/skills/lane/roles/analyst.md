@@ -21,7 +21,7 @@ Read code, CRDs and the chart in `src`. Delegate plain lookups (greps, `git log 
 4. Pattern survey: for each topic of the pattern index the task touches: topic, how the repo does it,
    `file:line`, outliers; "no precedent" when the repo has none.
 5. Keycloak facts: every claim about Keycloak behaviour (issue text, memory) as a row: claim, `file:line` in
-   the Keycloak source at `KEYCLOAK_TEST_VERSION`, or "unverified".
+   the Keycloak source (`references/testbed.md` "Keycloak"), or "unverified".
 6. Cluster scenario for QA: the CR and the trigger; metrics (status fields over time, log line counts,
    reconcile timestamps, admin events per realm); expected wrong values (feature: expected new values);
    recovery actions; the spec edit that proves recovery.

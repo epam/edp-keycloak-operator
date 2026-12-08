@@ -30,7 +30,7 @@ for p in 'LOCALBIN=<root>/bin' 'never a bare' 'Never a bare' '--reset-then-reuse
 done
 
 for f in "$S"/lane.sh "$S"/lane-image.sh "$S"/lib/*.sh "$S"/cmd/*.sh; do bash -n "$f" && ok "syntax $(basename "$f")" || bad "syntax $(basename "$f")"; done
-for c in intake status state lock gate tests tools build install kc teardown rebase msgcheck; do
+for c in intake status state lock gate tests tools build install kc teardown rebase squash kc-src msgcheck; do
   bash "$S/lane.sh" "$c" --help >/dev/null 2>&1 && ok "--help $c" || bad "--help $c"
 done
 [ "$(grep -v -e '^#' -e '^$' "$ROOT/Dockerfile")" = "$(bash "$S/lane-image.sh" recipe)" ] \

@@ -55,9 +55,9 @@
   fails packages without Ginkgo; pass it to the Ginkgo package only.
 - Envtest packages need `KUBEBUILDER_ASSETS` (the `<root>/bin/k8s/<version>-<os>-<arch>` directory that
   `make test` prints) and `TEST_KEYCLOAK_URL`; `lane.sh tests <work> <pkg ...>` sets both.
-- Integration tests run against every Keycloak version in the `.github/workflows/pr.yaml` matrix, not only
-  `KEYCLOAK_TEST_VERSION`. A test against the live Keycloak passes on each: prove it on a temporary container
-  of the oldest matrix version on a free port, then remove it.
+- Integration tests run in CI against every Keycloak version in the `.github/workflows/pr.yaml` matrix; the
+  lane runs them on the shared fixture only, and the PR's CI covers the other versions. Behaviour that differs
+  by version: read each version's source (`lane.sh kc-src <tag>`) and name the difference in the plan.
 
 ## controller-runtime facts
 

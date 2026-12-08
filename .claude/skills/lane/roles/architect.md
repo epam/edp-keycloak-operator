@@ -10,6 +10,7 @@ Precedent rule: `patterns.md` "Precedent first". A decision with no precedent go
 "New patterns, need user approval" with why the precedents do not fit, beside the precedent-based
 alternative. Keycloak behaviour cites a verified row of the "Keycloak facts" table in `cause.md`; an
 "unverified" claim goes under "Pending QA: <claim>, included only if QA confirms" and carries no decision.
+Keycloak versions beyond the shared fixture: CI matrix only (`references/testing-proof.md`).
 
 ## Mode plan
 

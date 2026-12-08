@@ -53,7 +53,7 @@ the operator CRDs and the shared Keycloak stay installed between runs. "The user
 
 ## Images and releases
 
-- Images come only from `lane.sh build` then its `NEXT=` image helper: the native architecture through the
+- Images come only from the Lead: `lane.sh build`, then its `NEXT=` image helper; QA gets the tag. The native architecture through the
   Makefile; never `make e2e` (amd64, `--no-cache`), QEMU or a raw `go build`. The master build in `<src>`
   takes its version fields from the checkout's git, not from `<base>`. One fresh tag per build: kind caches
   by tag.
@@ -73,11 +73,10 @@ the operator CRDs and the shared Keycloak stay installed between runs. "The user
 - Every realm, user, client or master-realm object an item creates is named `<slug>-<purpose>`
   (`<slug>-main`, `<slug>-viewer`). Never list, read or change another name. `lane.sh kc` enforces the
   prefix on realm arguments; `master` needs `--master`.
-- Verify Keycloak behaviour on the cluster or in the source, never from memory. Source clone per tag at
-  `/tmp/claude/keycloak-src/<tag>`, shared by every item; tag = `KEYCLOAK_TEST_VERSION` from the Makefile.
-  When it is missing, a clone fails in the sandbox: hand the user
-  `! git clone --depth 1 --branch <tag> https://github.com/keycloak/keycloak.git /tmp/claude/keycloak-src/<tag>`;
-  until it exists, fetch single files from `raw.githubusercontent.com`. Admin REST attribute rules:
+- Verify Keycloak behaviour on the cluster or in the source, never from memory. Source: `lane.sh kc-src [tag]`
+  (default: `KEYCLOAK_VERSION` from the Makefile) clones or updates `/tmp/keycloak`; read the tag with
+  `git -C /tmp/keycloak show <tag>:<path>` and `git -C /tmp/keycloak grep -n <pattern> <tag> -- <path>`.
+  Admin REST attribute rules:
   `server-spi-private/src/main/java/org/keycloak/userprofile/DefaultAttributes.java`, `DefaultUserProfile.java`.
 - Admin metadata endpoints (`/admin/serverinfo`, provider and config descriptions) declare only part of what a
   provider reads or stores. For the rest read the source, or `docker cp` the jars from the running container
@@ -130,8 +129,8 @@ the operator CRDs and the shared Keycloak stay installed between runs. "The user
   appends every CR, secret, realm, master-realm object, port and timing it creates or changes by hand, as
   it goes, never at the end.
 - `lane.sh teardown <work>` removes everything in the documented order and prints the leftovers, the image
-  helper command and the user's namespace command. Timings are restored by hand from the `timing:` lines it
-  prints.
+  helper command, the user's namespace command and the user's checkout commands. Timings are restored by hand
+  from the `timing:` lines it prints.
 
 ## Permissions and sandbox
 
@@ -148,10 +147,11 @@ the operator CRDs and the shared Keycloak stay installed between runs. "The user
 - Every lane command runs in the sandbox, git writes included: the session's own checkout, a clone or a git
   worktree, is writable. The image helper (`scripts/lane-image.sh`, installed by the user as
   `~/.local/bin/lane-image` and listed in `sandbox.excludedCommands` by that path) is the only exception: it
-  needs the Docker socket. `lane.sh build` stops with `STOP:helper` while the installed copy differs.
-- `make build`, `vet`, `lint-fix`, `generate`, `manifests` and `validate-docs` run inside the sandbox.
-  `validate-docs` compares regenerated `docs/api.md` and `deploy-templates/README.md` with the index: it
-  fails on a regenerated file that is not committed. Run it after the commit.
+  needs the Docker socket. The exclusion holds in the Lead's session, not in agents: the Lead runs every
+  `NEXT=` helper line bare, without asking the user. `lane.sh build` stops with `STOP:helper` while the installed copy differs.
+- `make build`, `vet`, `lint-fix`, `generate`, `manifests` and the docs targets run inside the sandbox.
+  `lane.sh tests` checks the generated docs against the worktree, committed or not; `make validate-docs`
+  checks against the index.
 - Envtest starts a local API server only and never touches the cluster. It runs in the sandbox: it removes its
   port files under `~/Library/Caches/kubebuilder-envtest`, which `sandbox.filesystem.allowWrite` lists.
 - The sandbox proxy CA is in `SSL_CERT_FILE`. On macOS a Go program reads that file only with
