@@ -17,9 +17,13 @@ CMD=${1:-help}
 [ $# -eq 0 ] || shift
 
 case "$CMD" in
-  intake|status|state|lock|gate|tests|tools|build|install|kc|teardown|rebase|msgcheck)
+  intake|status|state|lock|gate|tests|tools|build|install|kc|teardown|rebase|squash|msgcheck)
     . "$HERE/cmd/$CMD.sh"
     "cmd_$CMD" "$@"
+    ;;
+  kc-src)
+    . "$HERE/cmd/kcsrc.sh"
+    cmd_kcsrc "$@"
     ;;
   upgrade)
     . "$HERE/cmd/install.sh"
@@ -34,13 +38,16 @@ lane.sh [--dry-run] <command> [args]      checkout: $ROOT_DIR
   tools <work>                     tools in <checkout>/bin and envtest assets, from <src>
   rebase <work> [--check]          fetch; rebase the checkout onto the upstream ref, export <src>; prints BASE= MOVED= OVERLAP=
                                    --check: replay in the object store only, no tree change; prints CLEAN= or FAIL:conflict
+  squash <work> [--reword <hash>=<file> ...]
+                                   fold fixup! commits into the commits they name, reword; object store only
+  kc-src [tag]                     Keycloak source at a release tag in the shared clone; prints KC_SRC= KC_TAG=
   status [--source KEY]            items of this checkout, live scope:crd items, live item namespaces;
                                    --source prints the work dir
   msgcheck <file>                  commit message against references/git-history.md "Message"; prints MSG=OK
   state <op> <work> ...            set | step | agent | ledger | totals | scope
   lock release <slug> | show       live scope:crd items (information only; state scope maintains it)
   gate <work> 3                    step 3 is complete: cause, evidence, inventory, plan sections
-  tests <work> [pkg ...]           Keycloak fixture, full suite or packages, validate-docs
+  tests <work> [pkg ...]           Keycloak fixture, full suite or packages, generated docs against the tree
   build <work> master|fix [--run N]
                                    make build, stage the binary; prints TAG= and NEXT= (the image helper)
   install <work> master|fix <tag>  CRDs by scope, helm install, Keycloak CR, realm <slug>-main
@@ -48,10 +55,11 @@ lane.sh [--dry-run] <command> [args]      checkout: $ROOT_DIR
   kc <work> [--master] realms | <kcadm args>
                                    kcadm in the Keycloak pod; realm args must be <slug>-*
   teardown <work>                  remove the item from the cluster, delete <src> and <work>/image; prints NEXT= (image removal)
+                                   and the user's namespace and checkout commands
 
 Exit codes: 0 OK, 1 FAIL, 2 STOP (precondition), 3 usage. Logs: <work>/logs/.
 Sandbox: every command runs inside it. The image helper ~/$IMAGE_HELPER (a copy of scripts/lane-image.sh)
-is the only excluded command: call it bare, as the NEXT= line prints it.
+is the only excluded command, in the Lead's session only: the Lead calls it bare, as the NEXT= line prints it.
 EOF
     ;;
   *)

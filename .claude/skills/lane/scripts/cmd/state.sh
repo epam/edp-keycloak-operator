@@ -7,8 +7,9 @@ lane.sh state <op> <work> ...
   step  <work> <n> <status> [values]
                                  status: todo|doing|done|stopped|parked; values keeps the old text when omitted
   agent <work> <role>=<id>       append to the agents list
-  ledger <work> <step> <role> <model> <duration_ms> <tool_uses> <tokens>
-                                 append a row to agent-timings.md; duration_ms is a positive integer
+  ledger <work> <step> <role> <model> <duration_ms> <tool_uses> <tokens> [<agent-id>]
+                                 append a row to agent-timings.md; duration_ms is a positive integer;
+                                 with <agent-id>, <tokens> is the agent's cumulative figure: the row gets the difference
   totals <work>                  agent-timings.md sums: one line per agent row, then agents and scripts
   scope <work> <path> ...        set scope from the artifact paths: crd when one starts with a CRD path, else code
 Keys: task source variant tracker slug root work src tree upstream base branch ns release scope keycloak
@@ -88,6 +89,16 @@ state_step() {
   say "step $n: $status"
 }
 
+# ledger_tokens <agent-id> <cumulative>: the tokens since the agent's last row; <work>/agent-tokens.txt holds the figures.
+ledger_tokens() {
+  local f=$WORK/agent-tokens.txt prev
+  case "$2" in ''|*[!0-9]*) fail state "ledger: tokens must be an integer with an agent id";; esac
+  prev=$(awk -v id="$1" '$1 == id { t = $2 } END { print t + 0 }' "$f" 2>/dev/null || say 0)
+  [ "$2" -ge "$prev" ] || fail state "ledger: $2 tokens is below the last figure $prev of agent $1"
+  printf '%s %s\n' "$1" "$2" >>"$f"
+  say $(( $2 - prev ))
+}
+
 state_totals() {
   local f=$WORK/agent-timings.md
   [ -f "$f" ] || fail state "no agent-timings.md in $WORK"
@@ -132,9 +143,12 @@ cmd_state() {
     step) work_dir "${1:-}" --any-branch; state_step "${2:?n}" "${3:?status}" "${4:-}";;
     agent) work_dir "${1:-}" --any-branch; local cur; cur=$(state_get agents); [ "$cur" != - ] || cur=""
            state_set agents "${cur:+$cur, }${2:?role=id}"; say "ok";;
-    ledger) work_dir "${1:-}" --any-branch; shift; [ $# -eq 6 ] || usage "state ledger <work> <step> <role> <model> <duration_ms> <tool_uses> <tokens>"
+    ledger) work_dir "${1:-}" --any-branch; shift
+            [ $# -eq 6 ] || [ $# -eq 7 ] || usage "state ledger <work> <step> <role> <model> <duration_ms> <tool_uses> <tokens> [<agent-id>]"
             case "$4" in ''|0|*[!0-9]*) fail state "ledger: duration_ms must be a positive integer; no placeholder rows";; esac
-            ledger_row "$@"; say "ok";;
+            local tokens=$6
+            if [ $# -eq 7 ]; then tokens=$(ledger_tokens "$7" "$6"); fi
+            ledger_row "$1" "$2" "$3" "$4" "$5" "$tokens"; say "ok";;
     totals) work_dir "${1:-}" --any-branch; state_totals;;
     scope) work_dir "${1:-}" --any-branch; shift; [ $# -gt 0 ] || usage "state scope <work> <path> ..."; state_scope "$@";;
     -h|--help|help|"") state_help;;

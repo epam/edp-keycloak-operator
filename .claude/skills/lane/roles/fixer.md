@@ -9,10 +9,13 @@ Apply the accepted rows of `<work>/verdicts-<round>.md` (the Lead names the file
   report the corrected commit summary as "Message" defines it. The Lead rewords.
 - Add no mechanism the plan does not list. Comments: dry, instruction-only.
 - `lint-fix` through Make; iterate with `go -C <tree> test` on the changed packages; then once
-  `lane.sh tests <work>`; report only on `RESULT=OK`, or when `validate-docs` alone fails on a regenerated
-  file that is not committed (name it; the Lead reruns it after the commit).
+  `lane.sh tests <work>`; report only on `RESULT=OK`.
 - Re-prove red for any test you add or change; a test that cannot go red is dropped and reported.
 - After 2 failed attempts at a green suite or clean lint, stop and report.
+- Commit: one target commit at a time, its hunks only: the target is the commit that introduced the lines
+  (`git -C <tree> blame <base>..HEAD -- <file>`). Edit, then
+  `git -C <tree> commit -s --fixup=<hash> -- <paths>`; then the next target. A file with hunks for several
+  targets: apply and commit one target's hunks before editing the next.
 
-The Lead commits. Report (under 400 words): per finding, what changed (`file:line`) and the commit it
-belongs to, by subject; the `lane.sh tests` summary.
+Report (under 400 words): per finding, what changed (`file:line`) and the fixup commit hash with its target
+subject; the `lane.sh tests` summary.

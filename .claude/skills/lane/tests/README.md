@@ -42,14 +42,15 @@ L upgrade W <tag>                                                expect: RESULT=
 L tests W ./internal/controller/keycloakrealmuser/...            expect: RESULT=OK, validate-docs: 0
 L rebase W --check                                               expect: MOVED=no, or CLEAN=yes
 L rebase W                                                       expect: MOVED=no, or MOVED=yes and BASE=
+L squash W                                                       expect: nothing to squash
+L kc-src                                                         expect: KC_SRC=/tmp/keycloak, KC_TAG=<KEYCLOAK_VERSION>
 L --dry-run teardown W                                           read the plan
 L gate W 3                                                       expect: FAIL:gate, missing variant(state: pending) cause.md plan.md
-L teardown W                                                     expect: removed: ..., NEXT=, the namespace command
+L teardown W                                                     expect: removed: ..., NEXT=, the namespace and checkout commands
 NEXT line                                                        (X)  expect: removed: node:..., docker:..., IMAGES=removed
 ```
 
 After the run: `W/evidence/master/INVENTORY.txt` lists namespace, CRDs, secret, release, Keycloak CR, realm
 and image; `W/agent-timings.md` has one `script:*` row per intake, tools, build, install, upgrade, tests,
 rebase and teardown run; `W/master-src` and `W/image` are gone; `docker image ls` has no lane-smoke tag; the user runs the
-printed namespace delete, `git -C <main> worktree remove .claude/worktrees/lane-smoke` and
-`git -C <main> branch -D fix/lane-smoke-x worktree-lane-smoke`.
+printed namespace delete, then the printed checkout commands in their own terminal.

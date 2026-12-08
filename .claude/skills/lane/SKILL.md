@@ -23,16 +23,16 @@ comment change goes through the Developer or the Fixer. Report each **done** lin
 | Path | Holds |
 |---|---|
 | `scripts/lane.sh` | the mechanical jobs; `bash <root>/.claude/skills/lane/scripts/lane.sh help` |
-| `scripts/lane-image.sh` | the image helper; the only command outside the sandbox |
+| `scripts/lane-image.sh` | the image helper; unsandboxed for the Lead only (`testbed.md`) |
 | `scripts/lib/env.sh` | every repo constant, once |
 | `roles/*.md` | one file per agent role; every agent reads `_common.md` |
 | `references/` | `lead.md`: the Lead's procedures, named by the steps below; the rest: role files say who reads what |
-| `tests/` | `check.sh` (static checks, hook tests), `trace.py`; the README has the smoke run |
+| `tests/` | `check.sh`, `trace.py`; the README has the smoke run |
 
 ## Terms
 
 `<root>` = `<tree>`: the session's checkout (a clone or git worktree) on `<branch>` (`fix/<slug>-<summary>`; `feat/` for a feature). `<slug>`: `issue<N>`, `item<N>`, or the first
-words of inline text; `[a-z0-9-]`, at most 20 characters. `<work>` = `<root>/.work/<slug>/`. `<src>` =
+words of inline text. `<work>` = `<root>/.work/<slug>/`. `<src>` =
 `<work>/master-src`, an export of `<base>` without history (`<base>`: the upstream ref at intake,
 `origin/master` unless `--base`; `lane.sh rebase` moves both). `<ns>` = `<slug>`;
 `<release>` = prefix plus `<slug>`. `<n>`: QA run. `<k>`: design-review round. `<round>`: code-review
@@ -60,20 +60,21 @@ Nothing else.
 | design-reviewer | first, rework | `krci-godev:go-dev` | opus | fresh per round | rework: `evidence/fix-<n>/` |
 | developer | stage, qa-failed, rework | `general-purpose` | sonnet | step 5; resumed per stage, after a QA failure and for a rework | qa-failed: the failing rows, `evidence/fix-<n>/`; a fresh relaunch: the committed stages |
 | fixer | - | `general-purpose` | sonnet | fresh per round | `verdicts-<round>.md` |
-| qa | repro, verify, recheck | `general-purpose` | sonnet | defect: step 3, resumed in 6 and 7. Feature: fresh in 6 | `<n>`; recheck: the rows |
+| qa | repro, verify, recheck | `general-purpose` | sonnet | defect: step 3, resumed in 6 and 7. Feature: fresh in 6 | `<n>`, the image tag; recheck: the rows |
 | deep review | - | `/code-review xhigh`, a skill call by the Lead | session | per call | `lead.md` "Deep review call" |
 | polish-reviewer | - | `general-purpose` | sonnet | fresh | - |
 
 Resume = `SendMessage` to the same agent (load it with `ToolSearch select:SendMessage,TaskStop`). A failed
 resume: a fresh agent of the same role. At every launch: `lane.sh state agent <work> <role>=<id>`. When the
-task notification arrives: `lane.sh state ledger <work> <step> <role> <model> <duration_ms> <tool_uses> <tokens>`;
-no placeholder rows; a resume is its own row, its tokens figure is cumulative (record the difference); a skill
-call: model `n/a`, the other figures from its task notification, else wall-clock ms and `-`. Step 8 reports `lane.sh state totals <work>`.
+task notification arrives: `lane.sh state ledger <work> <step> <role> <model> <duration_ms> <tool_uses> <tokens> <agent-id>`,
+figures as notified; a resume is its own row; no placeholder rows. A skill call: model `n/a`, no agent id,
+its notified figures, else wall-clock ms and `-`. Step 8 reports `lane.sh state totals <work>`.
 
 ## Invariants
 
 - **Isolation.** An item touches only its own checkout, `<work>`, `<branch>`, `<ns>`, `<release>`, images
-  and `<slug>-*` realms. Never a bare `git`; never `cd`. Stage commits by path; never `.work/`.
+  and `<slug>-*` realms. Never a bare `git`; never `cd`. Stage commits by path; never `.work/`. Lane faults
+  found mid-run: `<work>/retro.md`, not the skill files.
 - **Verdicts.** Every finding gets a row: finding, verdict (accept / accept as text only /
   reject), reason. Verify in code first. Reject findings already in the tracker or present before the change;
   state them in the PR body as known limits when they bound the fix. A row that adds or changes a test names
@@ -86,7 +87,7 @@ call: model `n/a`, the other figures from its task notification, else wall-clock
   Developer and Fixer: 2 failed attempts per stage. At a cap: stop, report the evidence, Cleanup.
 - **Cleanup needs an answer.** At every stop and in step 8 after the PR URL: report and ask: keep, tear down the
   cluster side. Teardown = `lane.sh teardown <work>`, then its `NEXT=` image removal (bare); hand the user
-  the namespace command it prints. The checkout and the branch are the user's to remove.
+  the other commands it prints.
 - **User gates.** Design approval (step 4). The user runs every outward command: the push, `gh pr create`,
   `gh issue comment`. The Lead drafts, never runs, not even on an approval in chat.
 - **State.** `lane.sh state step <work> <n> doing|done|stopped|parked [values]` at each transition;
@@ -118,7 +119,8 @@ survey, cluster scenario; scope and keycloak named to the Approver; a crd item n
 
 ### 3. Reproduction and design
 
-Defect: launch qa (mode repro) and architect (mode plan) together. Feature: launch the architect; no repro;
+Defect: `lane.sh build <work> master`, its `NEXT=` line; launch qa (mode repro, the tag) and architect
+(mode plan) together. Feature: launch the architect; no repro;
 write `evidence/master/INVENTORY.txt` (`<utc> nothing installed`); the Analyst's table in `cause.md` is the
 evidence. Wait for every task notification, then `lane.sh gate <work> 3`: `FAIL:gate` = resume the role that
 owes the piece, or write it yourself (variant, feature inventory). Not reproduced: stop, report, Cleanup.
@@ -138,8 +140,8 @@ need an explicit yes or no each." Replies: `lead.md` "Approval replies".
 
 ### 5. Development
 
-After the recorded approval only. Check `git -C <tree> status --porcelain --untracked-files=no` is empty,
-`branch --show-current` is `<branch>`, `rev-parse HEAD` is `<base>` (after a rework: stay on the branch).
+After the recorded approval only. Check `<tree>`: no tracked changes, on `<branch>`, HEAD at `<base>` (after a
+rework: on the branch).
 Launch the developer (mode stage), one stop per planned commit; after a plan rework resume it with mode
 rework. Commit each stage by `references/git-history.md` "Procedure". A deviation from the plan goes to the
 Approver as in step 4. After the last stage: `lane.sh rebase <work>`; `MOVED=yes` →
@@ -150,7 +152,8 @@ latest `origin/master`; commit hashes stated.
 
 ### 6. QA verification
 
-`state set qa-run=<n>`. Defect: resume qa; feature: launch it fresh. Mode verify, background, on the frozen commit and start step 7 on the
+`state set qa-run=<n>`; `lane.sh build <work> fix --run <n>`, its `NEXT=` line. Defect: resume qa; feature:
+launch it fresh. Mode verify with the tag, background, on the frozen commit and start step 7 on the
 same commit at once; wait for QA and both reviews before the verdict table. Pass: keep the setup. Fail:
 `lead.md` "QA failure".
 

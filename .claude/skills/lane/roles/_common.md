@@ -16,7 +16,7 @@ Read `<work>/state.md` first. It holds the paths and names below. The Lead passe
   from memory (`references/testbed.md` "Keycloak").
 - Background jobs (port-forwards, watchers, tails): load `TaskStop` first (`ToolSearch select:TaskStop`) and
   stop every one before you report. A job alive at hand-back blocks your resume.
-- Every command runs in the sandbox, except the image helper that `lane.sh build` prints: call it bare.
-  A command that fails with "operation not permitted" or a TLS error: stop and report the command and the error.
+- Every command runs in the sandbox; images are the Lead's (`lane.sh build`). A command that fails with
+  "operation not permitted" or a TLS error: stop and report the command and the error.
 - Without the Agent tool, do delegated lookups yourself and say so.
 - Report within the word cap of your role file. Logs and evidence go to `<work>`, not into the report.

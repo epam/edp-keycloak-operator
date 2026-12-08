@@ -33,24 +33,17 @@ fix(keycloakclient): skip the client update when Keycloak matches the spec
 4. `git -C <tree> add -- <paths>`, then `git -C <tree> commit -s -F <work>/commit-msg.txt -- <paths>`: only
    these paths, relative to `<tree>`.
 
-**Fixup** (step 7): `git -C <tree> commit -s --fixup=<hash> -- <paths>`, no body (the squash discards it;
-the verdict table names the earlier targets).
+**Fixup** (step 7, the Fixer): `git -C <tree> commit -s --fixup=<hash> -- <paths>`, no body; `<hash>` is the
+commit that introduced the lines, one fixup per target commit.
 
-**Squash** (step 7): `GIT_SEQUENCE_EDITOR=true git -C <tree> rebase -i --autosquash --autostash <base>`.
-
-**Reword** (commit-message rows, step 7): squash first. Per commit with accepted rows, write the corrected
-message from `git -C <tree> show <hash>` to `<work>/commit-msg-<n>.txt` and run `msgcheck` on it; reword in
-one rebase with an `exec git commit --amend -s -F <file>` line after each pick.
+**Squash and reword** (step 7): `lane.sh squash <work> [--reword <hash>=<file> ...]`, in the object store;
+uncommitted edits in `<tree>` stay. A reword file: the corrected message from `git -C <tree> show <hash>`,
+written to `<work>/commit-msg-<n>.txt`, `msgcheck` OK. The script checks the tree QA tested and vets each
+commit on its own; `FAIL:` changes nothing.
 
 ## History edits
 
-- Always in `<tree>`, without prompts: `GIT_SEQUENCE_EDITOR=<script> GIT_EDITOR=true git -C <tree> rebase -i <base>`.
-  Todo lines read `pick <hash> <subject>`: match on the hash. `exec git checkout <final> -- <file> && git
-  commit --amend --no-edit` after a pick moves a file's change into that commit.
-- Compare `HEAD^{tree}` before and after every squash, reword or rewrite: the tree QA tested must not change.
+- Compare `HEAD^{tree}` before and after every rewrite: the tree QA tested must not change.
 - Two commits touch one function: a rename found in review lands in the later commit; the body says so.
-- After splitting fixups across commits, vet the first commit on its own: `git -C <tree> archive -o
-  <work>/check.tar <hash>`, `mkdir <work>/check`, `tar -xf <work>/check.tar -C <work>/check`, `go -C
-  <work>/check vet ./...`; delete `<work>/check.tar` and `<work>/check` afterwards.
 - Evidence file lists use `git show --name-only`, not `--stat` (it truncates paths).
 - Name commits by subject, not hash, in messages to agents and the user: squash and reword change hashes.

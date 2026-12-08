@@ -16,6 +16,9 @@ INSTALL_FLAGS=(--skip-crds --set clusterReconciliationEnabled=false)
 READY_LOG='Starting workers'
 TOOLS=(golangci-lint setup-envtest controller-gen mockery kustomize crdoc helmdocs)
 TEST_URL_VAR=TEST_KEYCLOAK_URL
+# The prerequisites and the files of the Makefile target validate-docs.
+DOC_TARGETS=(api-docs helm-docs)
+DOC_FILES=(docs/api.md deploy-templates/README.md)
 
 # Shared Keycloak on the testbed.
 KC_NS=keycloak
@@ -25,6 +28,9 @@ KC_SECRET=keycloak-secret
 KC_DEPLOY=keycloak
 KC_CONTAINER=keycloak
 KC_MANIFEST=tests/e2e/helm-success-path/01-install-keycloak-server.yaml
+# Keycloak source clone shared by every checkout (`lane.sh kc-src`); its working tree is never changed.
+KC_SRC=/tmp/keycloak
+KC_SRC_REPO=https://github.com/keycloak/keycloak.git
 
 # Namespaces an item never deletes in. Deployments that must be ready before intake.
 PROTECTED_NS=(keycloak cert-manager krci argocd)
