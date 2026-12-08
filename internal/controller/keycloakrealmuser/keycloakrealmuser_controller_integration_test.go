@@ -121,9 +121,9 @@ var _ = Describe("KeycloakRealmUser controller", Ordered, func() {
 				LastName:      ptr.To("test-last-name"),
 				Enabled:       ptr.To(true),
 				EmailVerified: ptr.To(true),
-				RequiredUserActions: []string{
+				RequiredUserActions: ptr.To([]string{
 					"VERIFY_EMAIL",
-				},
+				}),
 				Roles: ptr.To([]string{
 					"offline_access",
 					"uma_authorization",

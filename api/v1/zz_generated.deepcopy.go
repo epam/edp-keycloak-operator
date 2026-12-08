@@ -1689,8 +1689,12 @@ func (in *KeycloakRealmUserSpec) DeepCopyInto(out *KeycloakRealmUserSpec) {
 	}
 	if in.RequiredUserActions != nil {
 		in, out := &in.RequiredUserActions, &out.RequiredUserActions
-		*out = make([]string, len(*in))
-		copy(*out, *in)
+		*out = new([]string)
+		if **in != nil {
+			in, out := *in, *out
+			*out = make([]string, len(*in))
+			copy(*out, *in)
+		}
 	}
 	if in.Roles != nil {
 		in, out := &in.Roles, &out.Roles

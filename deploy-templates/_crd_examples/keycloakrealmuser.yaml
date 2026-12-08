@@ -18,6 +18,9 @@ spec:
     key: password
     name: keycloakrealmuser-sample-password
     temporary: true
+  # requiredUserActions: omitted, the operator does not manage the actions; [] removes every action;
+  # [a, b] sets exactly a and b. UPDATE_PASSWORD held in Keycloak stays with [] and [a, b].
+  # With reconciliationStrategy: addOnly the listed actions are added and none is removed.
   requiredUserActions:
     - UPDATE_PROFILE
   # roles, clientRoles and groups have three states.

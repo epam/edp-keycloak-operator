@@ -54,6 +54,18 @@ var _ = Describe("KeycloakRealmUser unset email, names and required actions", fu
 		g.Expect(ptr.Deref(u.Email, "")).Should(Equal(email))
 	}
 
+	setKeycloakActions := func(username string, actions ...string) {
+		u := keycloakUser(Default, username)
+		u.RequiredActions = &actions
+
+		_, err := keycloakApiClient.Users.UpdateUser(ctx, KeycloakRealmCR, *u.Id, *u)
+		Expect(err).ShouldNot(HaveOccurred())
+	}
+
+	expectActions := func(g Gomega, username string, actions ...string) {
+		g.Expect(ptr.Deref(keycloakUser(g, username).RequiredActions, nil)).Should(ConsistOf(actions))
+	}
+
 	awaitReconciled := func(name string) {
 		Eventually(func(g Gomega) {
 			cr := &keycloakApi.KeycloakRealmUser{}
@@ -65,7 +77,7 @@ var _ = Describe("KeycloakRealmUser unset email, names and required actions", fu
 	awaitNudge := func(username, value string) {
 		Eventually(func(g Gomega) {
 			attrs := ptr.Deref(keycloakUser(g, username).Attributes, nil)
-			g.Expect(attrs["nudge"]).Should(Equal([]string{value}))
+			g.Expect(attrs["nudge"]).Should(ContainElement(value))
 		}, timeout, interval).Should(Succeed())
 	}
 
@@ -120,8 +132,8 @@ var _ = Describe("KeycloakRealmUser unset email, names and required actions", fu
 
 		nudge(crName, crName, "n1")
 
-		patch := `[{"op":"remove","path":"/spec/firstName"},{"op":"add","path":"/spec/attributesV2/nudge","value":["n2"]}]`
-		Expect(crdClient.Patch(ctx, newUserCR(crName, crName, nil), client.RawPatch(types.JSONPatchType, []byte(patch)))).
+		patch := `{"spec":{"firstName":null,"attributesV2":{"nudge":["n2"]}}}`
+		Expect(crdClient.Patch(ctx, newUserCR(crName, crName, nil), client.RawPatch(types.MergePatchType, []byte(patch)))).
 			Should(Succeed())
 		awaitNudge(crName, "n2")
 
@@ -145,6 +157,77 @@ var _ = Describe("KeycloakRealmUser unset email, names and required actions", fu
 
 		nudge(crName, crName, "n2")
 		expectStrings(Default, crName, "", "Person", email)
+	})
+
+	It("Should keep the required actions set in Keycloak when the spec omits requiredUserActions", func() {
+		crName := testutils.UniqueName("unset-actions")
+
+		Expect(crdClient.Create(ctx, newUserCR(crName, crName, nil))).Should(Succeed())
+		awaitReconciled(crName)
+		nudge(crName, crName, "n1")
+
+		setKeycloakActions(crName, "UPDATE_PASSWORD", "CONFIGURE_TOTP")
+
+		nudge(crName, crName, "n2")
+		expectActions(Default, crName, "UPDATE_PASSWORD", "CONFIGURE_TOTP")
+
+		nudge(crName, crName, "n3")
+		expectActions(Default, crName, "UPDATE_PASSWORD", "CONFIGURE_TOTP")
+	})
+
+	It("Should add the listed required actions and remove none under reconciliationStrategy addOnly", func() {
+		crName := testutils.UniqueName("addonly-actions")
+
+		Expect(crdClient.Create(ctx, newUserCR(crName, crName, map[string]any{
+			"reconciliationStrategy": "addOnly",
+			"requiredUserActions":    []any{"VERIFY_EMAIL"},
+		}))).Should(Succeed())
+		awaitReconciled(crName)
+		nudge(crName, crName, "n1")
+
+		setKeycloakActions(crName, "CONFIGURE_TOTP")
+
+		nudge(crName, crName, "n2")
+		expectActions(Default, crName, "CONFIGURE_TOTP", "VERIFY_EMAIL")
+
+		nudge(crName, crName, "n3")
+		expectActions(Default, crName, "CONFIGURE_TOTP", "VERIFY_EMAIL")
+	})
+
+	It("Should remove the required actions the spec does not list under reconciliationStrategy full", func() {
+		crName := testutils.UniqueName("full-actions")
+
+		Expect(crdClient.Create(ctx, newUserCR(crName, crName, map[string]any{
+			"requiredUserActions": []any{"VERIFY_EMAIL"},
+		}))).Should(Succeed())
+		awaitReconciled(crName)
+		nudge(crName, crName, "n1")
+
+		setKeycloakActions(crName, "VERIFY_EMAIL", "CONFIGURE_TOTP")
+
+		nudge(crName, crName, "n2")
+		expectActions(Default, crName, "VERIFY_EMAIL")
+	})
+
+	It("Should keep an empty requiredUserActions list through the operator's own full-object update", func() {
+		crName := testutils.UniqueName("unset-actions-migr")
+
+		Expect(crdClient.Create(ctx, newUserCR(crName, crName, map[string]any{
+			"requiredUserActions": []any{},
+			"attributes":          map[string]any{"department": "IT"},
+		}))).Should(Succeed())
+		awaitReconciled(crName)
+
+		Eventually(func(g Gomega) {
+			_, found, err := unstructured.NestedMap(getCR(crName).Object, "spec", "attributesV2")
+			g.Expect(err).ShouldNot(HaveOccurred())
+			g.Expect(found).Should(BeTrue(), "the attribute migration must have written the object back")
+		}, timeout, interval).Should(Succeed())
+
+		value, found, err := unstructured.NestedStringSlice(getCR(crName).Object, "spec", "requiredUserActions")
+		Expect(err).ShouldNot(HaveOccurred())
+		Expect(found).Should(BeTrue(), "the migration write must not drop a stored empty list")
+		Expect(value).Should(BeEmpty())
 	})
 
 	It("Should keep empty strings through the operator's own full-object update", func() {

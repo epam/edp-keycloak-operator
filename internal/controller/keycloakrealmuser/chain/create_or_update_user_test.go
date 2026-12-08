@@ -2,6 +2,7 @@ package chain
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"testing"
@@ -32,10 +33,9 @@ func enabledUser(enabled *bool) *keycloakApi.KeycloakRealmUser {
 
 func createRep(enabled *bool) keycloakapi.UserRepresentation {
 	return keycloakapi.UserRepresentation{
-		Username:        ptr.To(testUsername),
-		Enabled:         enabled,
-		EmailVerified:   ptr.To(false),
-		RequiredActions: ptr.To([]string(nil)),
+		Username:      ptr.To(testUsername),
+		Enabled:       enabled,
+		EmailVerified: ptr.To(false),
 	}
 }
 
@@ -125,6 +125,129 @@ func updateRepStrings(firstName, lastName, email *string) *keycloakapi.UserRepre
 	return rep
 }
 
+func actionsUser(strategy string, actions *[]string) *keycloakApi.KeycloakRealmUser {
+	user := enabledUser(nil)
+	user.Spec.ReconciliationStrategy = strategy
+	user.Spec.RequiredUserActions = actions
+
+	return user
+}
+
+func existingRepActions(actions ...string) *keycloakapi.UserRepresentation {
+	rep := existingRep(nil)
+	if actions != nil {
+		rep.RequiredActions = &actions
+	}
+
+	return rep
+}
+
+func updateRepActions(actions *[]string) *keycloakapi.UserRepresentation {
+	rep := updateRep(nil)
+	rep.RequiredActions = actions
+
+	return rep
+}
+
+func TestRequiredActionsUpdate(t *testing.T) {
+	tests := []struct {
+		name     string
+		spec     *[]string
+		fetched  *[]string
+		addOnly  bool
+		expected *[]string
+	}{
+		{name: "nil spec", fetched: ptr.To([]string{"A"}), expected: nil},
+		{name: "nil spec addOnly", fetched: ptr.To([]string{"A"}), addOnly: true, expected: nil},
+		{
+			name:     "full sets exactly the listed actions",
+			spec:     ptr.To([]string{"B"}),
+			fetched:  ptr.To([]string{"A"}),
+			expected: ptr.To([]string{"B"}),
+		},
+		{
+			name:     "full keeps held UPDATE_PASSWORD",
+			spec:     ptr.To([]string{"B"}),
+			fetched:  ptr.To([]string{"UPDATE_PASSWORD", "A"}),
+			expected: ptr.To([]string{"B", "UPDATE_PASSWORD"}),
+		},
+		{
+			name:     "full does not double a listed UPDATE_PASSWORD",
+			spec:     ptr.To([]string{"UPDATE_PASSWORD"}),
+			fetched:  ptr.To([]string{"UPDATE_PASSWORD"}),
+			expected: ptr.To([]string{"UPDATE_PASSWORD"}),
+		},
+		{
+			name:     "full empty list clears every action",
+			spec:     ptr.To([]string{}),
+			fetched:  ptr.To([]string{"A"}),
+			expected: ptr.To([]string{}),
+		},
+		{
+			name:     "full empty list keeps held UPDATE_PASSWORD",
+			spec:     ptr.To([]string{}),
+			fetched:  ptr.To([]string{"A", "UPDATE_PASSWORD"}),
+			expected: ptr.To([]string{"UPDATE_PASSWORD"}),
+		},
+		{
+			name:     "full nil fetched",
+			spec:     ptr.To([]string{"B"}),
+			expected: ptr.To([]string{"B"}),
+		},
+		{
+			name:     "addOnly puts fetched first and appends the missing",
+			spec:     ptr.To([]string{"B", "C"}),
+			fetched:  ptr.To([]string{"A", "C"}),
+			addOnly:  true,
+			expected: ptr.To([]string{"A", "C", "B"}),
+		},
+		{
+			name:     "addOnly nil fetched returns the spec list",
+			spec:     ptr.To([]string{"B"}),
+			addOnly:  true,
+			expected: ptr.To([]string{"B"}),
+		},
+		{
+			name:     "addOnly does not double a duplicated spec entry",
+			spec:     ptr.To([]string{"B", "B"}),
+			fetched:  ptr.To([]string{"A"}),
+			addOnly:  true,
+			expected: ptr.To([]string{"A", "B"}),
+		},
+		{
+			name:    "addOnly returns nil when every spec entry is fetched",
+			spec:    ptr.To([]string{"A"}),
+			fetched: ptr.To([]string{"A", "B"}),
+			addOnly: true,
+		},
+		{
+			name:    "addOnly skips a blank spec entry",
+			spec:    ptr.To([]string{"", "A"}),
+			fetched: ptr.To([]string{"A"}),
+			addOnly: true,
+		},
+		{
+			name:     "addOnly skips a blank spec entry next to a missing one",
+			spec:     ptr.To([]string{" ", "B"}),
+			fetched:  ptr.To([]string{"A"}),
+			addOnly:  true,
+			expected: ptr.To([]string{"A", "B"}),
+		},
+		{
+			name:    "addOnly empty list returns nil",
+			spec:    ptr.To([]string{}),
+			fetched: ptr.To([]string{"A"}),
+			addOnly: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.expected, requiredActionsUpdate(tt.spec, tt.fetched, tt.addOnly))
+		})
+	}
+}
+
 func TestSpecOrFetched(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -174,13 +297,12 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
 					Return(nil, nil, keycloakapi.ErrNotFound)
 				m.EXPECT().CreateUser(context.Background(), "test-realm", keycloakapi.UserRepresentation{
-					Username:        ptr.To(testUsername),
-					Enabled:         ptr.To(true),
-					EmailVerified:   ptr.To(true),
-					FirstName:       ptr.To("Test"),
-					LastName:        ptr.To("User"),
-					RequiredActions: ptr.To([]string(nil)),
-					Email:           ptr.To("test@example.com"),
+					Username:      ptr.To(testUsername),
+					Enabled:       ptr.To(true),
+					EmailVerified: ptr.To(true),
+					FirstName:     ptr.To("Test"),
+					LastName:      ptr.To("User"),
+					Email:         ptr.To("test@example.com"),
 				}).Return(createdResponse("user-123"), nil)
 			},
 			wantErr:    require.NoError,
@@ -195,7 +317,7 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				},
 				Spec: keycloakApi.KeycloakRealmUserSpec{
 					Username:            testUsername,
-					RequiredUserActions: []string{"UPDATE_PASSWORD", "VERIFY_EMAIL"},
+					RequiredUserActions: ptr.To([]string{"UPDATE_PASSWORD", "VERIFY_EMAIL"}),
 				},
 			},
 			mockSetup: func(m *v2mocks.MockUsersClient) {
@@ -236,14 +358,13 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
 					Return(existingUser, nil, nil)
 				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, keycloakapi.UserRepresentation{
-					Id:              ptr.To(existingUserID),
-					Username:        ptr.To(testUsername),
-					Enabled:         ptr.To(true),
-					EmailVerified:   ptr.To(true),
-					FirstName:       ptr.To("Updated"),
-					LastName:        ptr.To("User"),
-					RequiredActions: ptr.To([]string(nil)),
-					Email:           ptr.To("updated@example.com"),
+					Id:            ptr.To(existingUserID),
+					Username:      ptr.To(testUsername),
+					Enabled:       ptr.To(true),
+					EmailVerified: ptr.To(true),
+					FirstName:     ptr.To("Updated"),
+					LastName:      ptr.To("User"),
+					Email:         ptr.To("updated@example.com"),
 				}).Return(nil, nil)
 			},
 			wantErr:    require.NoError,
@@ -258,7 +379,7 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				},
 				Spec: keycloakApi.KeycloakRealmUserSpec{
 					Username:            testUsername,
-					RequiredUserActions: []string{"VERIFY_EMAIL"},
+					RequiredUserActions: ptr.To([]string{"VERIFY_EMAIL"}),
 				},
 			},
 			mockSetup: func(m *v2mocks.MockUsersClient) {
@@ -405,11 +526,10 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 					Return(nil, nil, keycloakapi.ErrNotFound)
 				attrs := map[string][]string{"dept": {"engineering"}}
 				m.EXPECT().CreateUser(context.Background(), "test-realm", keycloakapi.UserRepresentation{
-					Username:        ptr.To(testUsername),
-					Enabled:         ptr.To(true),
-					EmailVerified:   ptr.To(false),
-					RequiredActions: ptr.To([]string(nil)),
-					Attributes:      &attrs,
+					Username:      ptr.To(testUsername),
+					Enabled:       ptr.To(true),
+					EmailVerified: ptr.To(false),
+					Attributes:    &attrs,
 				}).Return(createdResponse("user-attr-123"), nil)
 			},
 			wantErr:    require.NoError,
@@ -441,10 +561,9 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 					Return(existingUser, nil, nil)
 				mergedAttrs := map[string][]string{"dept": {"engineering"}}
 				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, keycloakapi.UserRepresentation{
-					Id:              ptr.To(existingUserID),
-					Username:        ptr.To(testUsername),
-					RequiredActions: ptr.To([]string(nil)),
-					Attributes:      &mergedAttrs,
+					Id:         ptr.To(existingUserID),
+					Username:   ptr.To(testUsername),
+					Attributes: &mergedAttrs,
 				}).Return(nil, nil)
 			},
 			wantErr:    require.NoError,
@@ -481,10 +600,9 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 					"extra": {"kept"},
 				}
 				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, keycloakapi.UserRepresentation{
-					Id:              ptr.To(existingUserID),
-					Username:        ptr.To(testUsername),
-					RequiredActions: ptr.To([]string(nil)),
-					Attributes:      &mergedAttrs,
+					Id:         ptr.To(existingUserID),
+					Username:   ptr.To(testUsername),
+					Attributes: &mergedAttrs,
 				}).Return(nil, nil)
 			},
 			wantErr:    require.NoError,
@@ -860,10 +978,10 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
 					Return(nil, nil, keycloakapi.ErrNotFound)
 				m.EXPECT().CreateUser(context.Background(), "test-realm", createRep(ptr.To(true))).
-					Return(createdResponse("user-s8"), nil)
+					Return(createdResponse("user-omitted-strings"), nil)
 			},
 			wantErr:    require.NoError,
-			expectedID: "user-s8",
+			expectedID: "user-omitted-strings",
 		},
 		{
 			name: "create - empty strings are sent",
@@ -878,10 +996,193 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 				rep.Email = ptr.To("")
 
 				m.EXPECT().CreateUser(context.Background(), "test-realm", rep).
-					Return(createdResponse("user-s8b"), nil)
+					Return(createdResponse("user-empty-strings"), nil)
 			},
 			wantErr:    require.NoError,
-			expectedID: "user-s8b",
+			expectedID: "user-empty-strings",
+		},
+		{
+			name: "update - omitted requiredUserActions keep the fetched actions",
+			user: actionsUser("", nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, *updateRepActions(nil)).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update - omitted requiredUserActions send no actions when UPDATE_PASSWORD is held",
+			user: actionsUser("", nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("UPDATE_PASSWORD", "CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, *updateRepActions(nil)).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update - null requiredUserActions keep the fetched actions",
+			user: func() *keycloakApi.KeycloakRealmUser {
+				u := enabledUser(nil)
+				require.NoError(t, json.Unmarshal([]byte(`{"username":"u","requiredUserActions":null}`), &u.Spec))
+				u.Spec.Username = testUsername
+
+				return u
+			}(),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, *updateRepActions(nil)).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update - listed requiredUserActions replace the fetched actions",
+			user: actionsUser("", ptr.To([]string{"VERIFY_EMAIL"})),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepActions(ptr.To([]string{"VERIFY_EMAIL"}))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update - empty requiredUserActions remove every action",
+			user: actionsUser("", ptr.To([]string{})),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepActions(ptr.To([]string{}))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update - empty requiredUserActions keep a held UPDATE_PASSWORD",
+			user: actionsUser("", ptr.To([]string{})),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("UPDATE_PASSWORD", "CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepActions(ptr.To([]string{"UPDATE_PASSWORD"}))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update addOnly - listed requiredUserActions are added to the fetched actions",
+			user: actionsUser(keycloakApi.ReconciliationStrategyAddOnly, ptr.To([]string{"VERIFY_EMAIL"})),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepActions(ptr.To([]string{"CONFIGURE_TOTP", "VERIFY_EMAIL"}))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update addOnly - held listed requiredUserActions send no actions",
+			user: actionsUser(keycloakApi.ReconciliationStrategyAddOnly, ptr.To([]string{"VERIFY_EMAIL"})),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("VERIFY_EMAIL", "CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, *updateRepActions(nil)).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update addOnly - empty requiredUserActions send no actions",
+			user: actionsUser(keycloakApi.ReconciliationStrategyAddOnly, ptr.To([]string{})),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, *updateRepActions(nil)).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update addOnly - blank listed requiredUserActions send no actions",
+			user: actionsUser(keycloakApi.ReconciliationStrategyAddOnly, ptr.To([]string{""})),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, *updateRepActions(nil)).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update addOnly - omitted requiredUserActions send no actions when UPDATE_PASSWORD is held",
+			user: actionsUser(keycloakApi.ReconciliationStrategyAddOnly, nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions("UPDATE_PASSWORD", "CONFIGURE_TOTP"), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID, *updateRepActions(nil)).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "update addOnly - listed requiredUserActions on a user without actions",
+			user: actionsUser(keycloakApi.ReconciliationStrategyAddOnly, ptr.To([]string{"VERIFY_EMAIL"})),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(existingRepActions(), nil, nil)
+				m.EXPECT().UpdateUser(context.Background(), "test-realm", existingUserID,
+					*updateRepActions(ptr.To([]string{"VERIFY_EMAIL"}))).
+					Return(nil, nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: existingUserID,
+		},
+		{
+			name: "create - omitted requiredUserActions are not sent",
+			user: actionsUser("", nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(nil, nil, keycloakapi.ErrNotFound)
+				m.EXPECT().CreateUser(context.Background(), "test-realm", createRep(ptr.To(true))).
+					Return(createdResponse("user-omitted-actions"), nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: "user-omitted-actions",
+		},
+		{
+			name: "create - empty requiredUserActions are sent as an empty list",
+			user: actionsUser("", ptr.To([]string{})),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(nil, nil, keycloakapi.ErrNotFound)
+
+				rep := createRep(ptr.To(true))
+				rep.RequiredActions = ptr.To([]string{})
+
+				m.EXPECT().CreateUser(context.Background(), "test-realm", rep).
+					Return(createdResponse("user-empty-actions"), nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: "user-empty-actions",
 		},
 	}
 

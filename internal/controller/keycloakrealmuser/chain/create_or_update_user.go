@@ -49,7 +49,7 @@ func (h *CreateOrUpdateUser) Serve(
 			EmailVerified:   ptr.To(ptr.Deref(userSpec.EmailVerified, false)),
 			FirstName:       userSpec.FirstName,
 			LastName:        userSpec.LastName,
-			RequiredActions: &userSpec.RequiredUserActions,
+			RequiredActions: userSpec.RequiredUserActions,
 			Email:           userSpec.Email,
 		}
 
@@ -75,7 +75,6 @@ func (h *CreateOrUpdateUser) Serve(
 	}
 
 	// User exists — update
-	requiredActions := preserveUpdatePasswordAction(existing.RequiredActions, userSpec.RequiredUserActions)
 	existing.Username = &userSpec.Username
 
 	// Keycloak clears login failures of a locked user on a PUT with enabled: true. Send enabled only on change.
@@ -84,7 +83,7 @@ func (h *CreateOrUpdateUser) Serve(
 	existing.EmailVerified = boolUpdate(userSpec.EmailVerified, existing.EmailVerified)
 	existing.FirstName = specOrFetched(userSpec.FirstName, existing.FirstName)
 	existing.LastName = specOrFetched(userSpec.LastName, existing.LastName)
-	existing.RequiredActions = &requiredActions
+	existing.RequiredActions = requiredActionsUpdate(userSpec.RequiredUserActions, existing.RequiredActions, addOnly)
 	existing.Email = specOrFetched(userSpec.Email, existing.Email)
 
 	if len(userSpec.AttributesV2) > 0 {
@@ -157,14 +156,42 @@ func makeUserAttributes(existing *map[string][]string, desired map[string][]stri
 	return &attrs
 }
 
-// preserveUpdatePasswordAction merges required actions, preserving UPDATE_PASSWORD
-// if it was already present in Keycloak.
-func preserveUpdatePasswordAction(current *[]string, desired []string) []string {
-	result := slices.Clone(desired)
-
-	if current != nil && slices.Contains(*current, updatePasswordAction) && !slices.Contains(result, updatePasswordAction) {
-		result = append(result, updatePasswordAction)
+// requiredActionsUpdate returns the required actions to send, or nil to leave them unchanged in Keycloak.
+// A nil spec returns nil. addOnly returns the fetched actions plus the missing spec actions,
+// or nil when none is missing; blank spec entries are skipped. Otherwise it returns the spec actions, plus UPDATE_PASSWORD when Keycloak holds it.
+func requiredActionsUpdate(spec, fetched *[]string, addOnly bool) *[]string {
+	if spec == nil {
+		return nil
 	}
 
-	return result
+	have := ptr.Deref(fetched, nil)
+
+	if addOnly {
+		out := slices.Clone(have)
+		added := false
+
+		for _, action := range *spec {
+			if isJavaBlank(action) || slices.Contains(out, action) {
+				continue
+			}
+
+			out = append(out, action)
+			added = true
+		}
+
+		if !added {
+			return nil
+		}
+
+		return &out
+	}
+
+	out := make([]string, 0, len(*spec)+1)
+	out = append(out, *spec...)
+
+	if slices.Contains(have, updatePasswordAction) && !slices.Contains(out, updatePasswordAction) {
+		out = append(out, updatePasswordAction)
+	}
+
+	return &out
 }
