@@ -269,6 +269,70 @@ func TestReconcile_applyDefaults_optionalBools(t *testing.T) {
 	}
 }
 
+func TestReconcile_applyDefaults_optionalStrings(t *testing.T) {
+	tests := []struct {
+		name     string
+		specJSON string
+		want     map[string]string
+	}{
+		{
+			name:     "absent stays absent",
+			specJSON: `{"username":"u","passwordSecret":{"name":"","key":""}}`,
+		},
+		{
+			name:     "empty email is kept",
+			specJSON: `{"username":"u","email":"","passwordSecret":{"name":"","key":""}}`,
+			want:     map[string]string{"email": ""},
+		},
+		{
+			name:     "empty firstName is kept",
+			specJSON: `{"username":"u","firstName":"","passwordSecret":{"name":"","key":""}}`,
+			want:     map[string]string{"firstName": ""},
+		},
+		{
+			name:     "empty lastName is kept",
+			specJSON: `{"username":"u","lastName":"","passwordSecret":{"name":"","key":""}}`,
+			want:     map[string]string{"lastName": ""},
+		},
+		{
+			name:     "set values are kept",
+			specJSON: `{"username":"u","email":"a@example.com","firstName":"A","lastName":"B","passwordSecret":{"name":"","key":""}}`,
+			want:     map[string]string{"email": "a@example.com", "firstName": "A", "lastName": "B"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			scheme := runtime.NewScheme()
+			require.NoError(t, keycloakApi.AddToScheme(scheme))
+
+			user := &keycloakApi.KeycloakRealmUser{
+				ObjectMeta: metav1.ObjectMeta{Name: "user", Namespace: "default"},
+			}
+			require.NoError(t, json.Unmarshal([]byte(tt.specJSON), &user.Spec))
+
+			k8sClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(user).Build()
+
+			updated, err := NewReconcile(k8sClient, nil).applyDefaults(context.Background(), user)
+			require.NoError(t, err)
+			require.True(t, updated, "the passwordSecret stub must force the full-object update")
+
+			got := &unstructured.Unstructured{}
+			got.SetGroupVersionKind(keycloakApi.GroupVersion.WithKind("KeycloakRealmUser"))
+			require.NoError(t, k8sClient.Get(context.Background(), types.NamespacedName{Name: "user", Namespace: "default"}, got))
+
+			for _, field := range []string{"email", "firstName", "lastName"} {
+				value, found, err := unstructured.NestedString(got.Object, "spec", field)
+				require.NoError(t, err)
+
+				want, wantFound := tt.want[field]
+				assert.Equal(t, wantFound, found, field)
+				assert.Equal(t, want, value, field)
+			}
+		})
+	}
+}
+
 func TestReconcile_ApplyDefaultsErrorWritesStatus(t *testing.T) {
 	t.Parallel()
 

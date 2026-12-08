@@ -89,7 +89,11 @@ spec:
                 nullable: true
                 type: array
               email:
-                description: Email is a user email.
+                description: |-
+                  Email is a user email.
+                  Omitted: the operator does not change the email of an existing user.
+                  Set: written on create and on update. Set to an empty string to clear the value in Keycloak;
+                  a realm with registrationEmailAsUsername rejects an empty email.
                 type: string
               emailVerified:
                 description: |-
@@ -104,7 +108,10 @@ spec:
                   Set: written on create, and on update when it differs from Keycloak.
                 type: boolean
               firstName:
-                description: FirstName is a user first name.
+                description: |-
+                  FirstName is a user first name.
+                  Omitted: the operator does not change the first name of an existing user.
+                  Set: written on create and on update. Set to an empty string to clear the value in Keycloak.
                 type: string
               groups:
                 description: |-
@@ -140,7 +147,10 @@ spec:
                   When set to true, the CR will not be deleted after processing.
                 type: boolean
               lastName:
-                description: LastName is a user last name.
+                description: |-
+                  LastName is a user last name.
+                  Omitted: the operator does not change the last name of an existing user.
+                  Set: written on create and on update. Set to an empty string to clear the value in Keycloak.
                 type: string
               password:
                 description: |-

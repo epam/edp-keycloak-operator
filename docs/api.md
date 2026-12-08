@@ -8552,7 +8552,10 @@ locale is stored only when the realm has internationalization enabled.<br/>
         <td><b>email</b></td>
         <td>string</td>
         <td>
-          Email is a user email.<br/>
+          Email is a user email.
+Omitted: the operator does not change the email of an existing user.
+Set: written on create and on update. Set to an empty string to clear the value in Keycloak;
+a realm with registrationEmailAsUsername rejects an empty email.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -8577,7 +8580,9 @@ Set: written on create, and on update when it differs from Keycloak.<br/>
         <td><b>firstName</b></td>
         <td>string</td>
         <td>
-          FirstName is a user first name.<br/>
+          FirstName is a user first name.
+Omitted: the operator does not change the first name of an existing user.
+Set: written on create and on update. Set to an empty string to clear the value in Keycloak.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -8618,7 +8623,9 @@ When set to true, the CR will not be deleted after processing.<br/>
         <td><b>lastName</b></td>
         <td>string</td>
         <td>
-          LastName is a user last name.<br/>
+          LastName is a user last name.
+Omitted: the operator does not change the last name of an existing user.
+Set: written on create and on update. Set to an empty string to clear the value in Keycloak.<br/>
         </td>
         <td>false</td>
       </tr><tr>

@@ -1662,6 +1662,21 @@ func (in *KeycloakRealmUserList) DeepCopyObject() runtime.Object {
 func (in *KeycloakRealmUserSpec) DeepCopyInto(out *KeycloakRealmUserSpec) {
 	*out = *in
 	out.RealmRef = in.RealmRef
+	if in.Email != nil {
+		in, out := &in.Email, &out.Email
+		*out = new(string)
+		**out = **in
+	}
+	if in.FirstName != nil {
+		in, out := &in.FirstName, &out.FirstName
+		*out = new(string)
+		**out = **in
+	}
+	if in.LastName != nil {
+		in, out := &in.LastName, &out.LastName
+		*out = new(string)
+		**out = **in
+	}
 	if in.Enabled != nil {
 		in, out := &in.Enabled, &out.Enabled
 		*out = new(bool)

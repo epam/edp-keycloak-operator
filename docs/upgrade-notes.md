@@ -202,6 +202,22 @@ kubectl get keycloakclientscopes -A -o json | jq -r '.items[] | select(.spec.pro
 
 The query also lists client scopes that had no protocol mappers to lose. Check the protocol mappers of each listed client scope in Keycloak. Add the missing mappers in Keycloak, or list in `spec.protocolMappers` every mapper the client scope keeps: a set list removes the mappers it does not name.
 
+**`KeycloakRealmUser` without `spec.email`, `spec.firstName` or `spec.lastName`** ([#515](https://github.com/epam/edp-keycloak-operator/issues/515))
+
+1.36.x and earlier cleared an omitted value on each reconcile, also when it was set in Keycloak. 1.37.0 does not change an omitted value of an existing user. Values cleared by earlier versions stay cleared. Removing the field from a spec keeps the last value in Keycloak. An empty string clears the value; a realm with `registrationEmailAsUsername` rejects an empty email.
+
+```sh
+kubectl get keycloakrealmusers -A -o json | jq -r '.items[] | select(.spec.email == null or .spec.firstName == null or .spec.lastName == null) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+Check each listed user in Keycloak. Set the values in the spec or in Keycloak.
+
+A resource that stores `""` keeps clearing the value on each reconcile. Remove the key from the manifest to stop managing the value.
+
+```sh
+kubectl get keycloakrealmusers -A -o json | jq -r '.items[] | select(.spec.email == "" or .spec.firstName == "" or .spec.lastName == "") | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
 ## From 1.35.x to 1.36.x
 
 Keycloak 26.4 to 26.8 (1.35: 26.4 to 26.7). Requires Kubernetes 1.32+ or OpenShift 4.19+; `helm upgrade` fails on older clusters.
