@@ -8555,7 +8555,7 @@ locale is stored only when the realm has internationalization enabled.<br/>
           Email is a user email.
 Omitted: the operator does not change the email of an existing user.
 Set: written on create and on update. Set to an empty string to clear the value in Keycloak;
-a realm with registrationEmailAsUsername rejects an empty email.<br/>
+an empty string fails when the realm user profile requires the attribute.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -8582,7 +8582,8 @@ Set: written on create, and on update when it differs from Keycloak.<br/>
         <td>
           FirstName is a user first name.
 Omitted: the operator does not change the first name of an existing user.
-Set: written on create and on update. Set to an empty string to clear the value in Keycloak.<br/>
+Set: written on create and on update. Set to an empty string to clear the value in Keycloak;
+an empty string fails when the realm user profile requires the attribute.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -8625,7 +8626,8 @@ When set to true, the CR will not be deleted after processing.<br/>
         <td>
           LastName is a user last name.
 Omitted: the operator does not change the last name of an existing user.
-Set: written on create and on update. Set to an empty string to clear the value in Keycloak.<br/>
+Set: written on create and on update. Set to an empty string to clear the value in Keycloak;
+an empty string fails when the realm user profile requires the attribute.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -8648,8 +8650,13 @@ Deperecated: use PasswordSecret instead.<br/>
         <td>string</td>
         <td>
           ReconciliationStrategy is a strategy for reconciliation. Possible values: full, addOnly.
-Default value: full. If set to addOnly, user will be created only if it does not exist. If user exists, it will not be updated.
-If set to full, user will be created if it does not exist, or updated if it exists.<br/>
+Default value: full. Both values create the user when it does not exist and update an existing user.
+full: a set roles, groups, identityProviders or requiredUserActions list holds exactly its entries,
+and so do the roles of each clientRoles entry that sets roles. A non-empty attributesV2 holds exactly its keys.
+requiredUserActions keeps UPDATE_PASSWORD held in Keycloak.
+addOnly: the listed entries are added and none is removed; attributesV2 values are merged.
+Both values: a clientRoles entry without roles and an empty attributesV2 change nothing;
+set scalar fields are written.<br/>
         </td>
         <td>false</td>
       </tr><tr>
