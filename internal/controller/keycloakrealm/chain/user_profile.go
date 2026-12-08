@@ -211,36 +211,45 @@ func userProfileConfigAttributeSpecToModel(v *common.UserProfileAttribute) keycl
 	attr.Validations = &validations
 
 	if v.Permissions != nil {
-		permissions := keycloakapi.UserProfileAttributePermissions{}
-		edit := slices.Clone(v.Permissions.Edit)
-		permissions.Edit = &edit
-
-		view := slices.Clone(v.Permissions.View)
-		permissions.View = &view
-
-		attr.Permissions = &permissions
+		attr.Permissions = &keycloakapi.UserProfileAttributePermissions{
+			Edit: ptr.To(emptyIfNil(v.Permissions.Edit)),
+			View: ptr.To(emptyIfNil(v.Permissions.View)),
+		}
 	}
 
 	if v.Required != nil {
-		required := keycloakapi.UserProfileAttributeRequired{}
-		roles := slices.Clone(v.Required.Roles)
-		required.Roles = &roles
-
-		scopes := slices.Clone(v.Required.Scopes)
-		required.Scopes = &scopes
-
-		attr.Required = &required
+		attr.Required = &keycloakapi.UserProfileAttributeRequired{
+			Roles:  clonedOrNil(v.Required.Roles),
+			Scopes: clonedOrNil(v.Required.Scopes),
+		}
 	}
 
 	if v.Selector != nil {
-		selector := keycloakapi.UserProfileAttributeSelector{}
-		scopes := slices.Clone(v.Selector.Scopes)
-		selector.Scopes = &scopes
-
-		attr.Selector = &selector
+		attr.Selector = &keycloakapi.UserProfileAttributeSelector{
+			Scopes: clonedOrNil(v.Selector.Scopes),
+		}
 	}
 
 	return attr
+}
+
+// emptyIfNil returns a non-nil list: Keycloak returns [] for an unset edit or view list.
+func emptyIfNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+
+	return slices.Clone(s)
+}
+
+// clonedOrNil returns nil for a nil or empty list: Keycloak omits an unset roles or scopes list
+// and treats an empty one as unset.
+func clonedOrNil(s []string) *[]string {
+	if len(s) == 0 {
+		return nil
+	}
+
+	return ptr.To(slices.Clone(s))
 }
 
 func userProfileConfigValidationSpecToModel(validations map[string]map[string]common.UserProfileAttributeValidation) map[string]map[string]any {
