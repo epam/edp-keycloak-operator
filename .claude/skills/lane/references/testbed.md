@@ -147,8 +147,11 @@ the operator CRDs and the shared Keycloak stay installed between runs. "The user
 - Every lane command runs in the sandbox, git writes included: the session's own checkout, a clone or a git
   worktree, is writable. The image helper (`scripts/lane-image.sh`, installed by the user as
   `~/.local/bin/lane-image` and listed in `sandbox.excludedCommands` by that path) is the only exception: it
-  needs the Docker socket. The exclusion holds in the Lead's session, not in agents: the Lead runs every
-  `NEXT=` helper line bare, without asking the user. `lane.sh build` stops with `STOP:helper` while the installed copy differs.
+  needs the Docker socket. The exclusion holds in the Lead's session, not in agents. The Lead runs every
+  `NEXT=` helper line without asking the user, exactly as printed: one command, nothing appended — no pipe,
+  redirect, `2>&1`, `;` or `&&`. Any addition breaks the match, the command runs sandboxed and fails with
+  `permission denied ... docker.sock`; rerun the printed line alone. `lane.sh build` stops with `STOP:helper`
+  while the installed copy differs.
 - `make build`, `vet`, `lint-fix`, `generate`, `manifests` and the docs targets run inside the sandbox.
   `lane.sh tests` checks the generated docs against the worktree, committed or not; `make validate-docs`
   checks against the index.
