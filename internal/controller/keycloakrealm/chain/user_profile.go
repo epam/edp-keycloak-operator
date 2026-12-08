@@ -14,6 +14,7 @@ import (
 	"github.com/epam/edp-keycloak-operator/internal/controller/keycloakrealm/chain/handler"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
 	"github.com/epam/edp-keycloak-operator/pkg/jsonutil"
+	"github.com/epam/edp-keycloak-operator/pkg/realmbuilder"
 )
 
 type UserProfile struct {
@@ -65,6 +66,8 @@ func ProcessUserProfile(ctx context.Context, realm string, userProfileSpec *comm
 	for i := 0; i < len(*userProfile.Attributes); i++ {
 		attribute := (*userProfile.Attributes)[i]
 		if v, ok := attributesToUpdate[*attribute.Name]; ok {
+			keepSetEqualLists(&v, attribute)
+
 			(*userProfile.Attributes)[i] = v
 
 			delete(attributesToUpdate, *attribute.Name)
@@ -231,6 +234,32 @@ func userProfileConfigAttributeSpecToModel(v *common.UserProfileAttribute) keycl
 	}
 
 	return attr
+}
+
+// keepSetEqualLists takes the live list for every list that is set-equal to the wanted one.
+// Keycloak stores these lists as sets: it returns them in its own order, without duplicates.
+func keepSetEqualLists(want *keycloakapi.UserProfileAttribute, live keycloakapi.UserProfileAttribute) {
+	if want.Permissions != nil && live.Permissions != nil {
+		want.Permissions.Edit = liveIfSetEqual(live.Permissions.Edit, want.Permissions.Edit)
+		want.Permissions.View = liveIfSetEqual(live.Permissions.View, want.Permissions.View)
+	}
+
+	if want.Required != nil && live.Required != nil {
+		want.Required.Roles = liveIfSetEqual(live.Required.Roles, want.Required.Roles)
+		want.Required.Scopes = liveIfSetEqual(live.Required.Scopes, want.Required.Scopes)
+	}
+
+	if want.Selector != nil && live.Selector != nil {
+		want.Selector.Scopes = liveIfSetEqual(live.Selector.Scopes, want.Selector.Scopes)
+	}
+}
+
+func liveIfSetEqual(live, want *[]string) *[]string {
+	if live != nil && want != nil && realmbuilder.EqualStringSets(*live, *want) {
+		return live
+	}
+
+	return want
 }
 
 // emptyIfNil returns a non-nil list: Keycloak returns [] for an unset edit or view list.

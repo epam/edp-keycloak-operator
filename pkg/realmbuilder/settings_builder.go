@@ -351,14 +351,15 @@ func mergeStringSet(base **[]string, overlay *[]string) {
 		return
 	}
 
-	if *base != nil && equalStringSets(**base, *overlay) {
+	if *base != nil && EqualStringSets(**base, *overlay) {
 		return
 	}
 
 	*base = overlay
 }
 
-func equalStringSets(a, b []string) bool {
+// EqualStringSets reports whether a and b hold the same entries, ignoring order and duplicates.
+func EqualStringSets(a, b []string) bool {
 	as, bs := slices.Clone(a), slices.Clone(b)
 	slices.Sort(as)
 	slices.Sort(bs)
