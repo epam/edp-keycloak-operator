@@ -333,6 +333,59 @@ func TestReconcile_applyDefaults_optionalStrings(t *testing.T) {
 	}
 }
 
+func TestReconcile_applyDefaults_optionalRequiredUserActions(t *testing.T) {
+	tests := []struct {
+		name      string
+		specJSON  string
+		wantFound bool
+		want      []string
+	}{
+		{
+			name:     "absent stays absent",
+			specJSON: `{"username":"u","passwordSecret":{"name":"","key":""}}`,
+		},
+		{
+			name:      "empty list is kept",
+			specJSON:  `{"username":"u","requiredUserActions":[],"passwordSecret":{"name":"","key":""}}`,
+			wantFound: true,
+			want:      []string{},
+		},
+		{
+			name:      "listed actions are kept",
+			specJSON:  `{"username":"u","requiredUserActions":["VERIFY_EMAIL"],"passwordSecret":{"name":"","key":""}}`,
+			wantFound: true,
+			want:      []string{"VERIFY_EMAIL"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			scheme := runtime.NewScheme()
+			require.NoError(t, keycloakApi.AddToScheme(scheme))
+
+			user := &keycloakApi.KeycloakRealmUser{
+				ObjectMeta: metav1.ObjectMeta{Name: "user", Namespace: "default"},
+			}
+			require.NoError(t, json.Unmarshal([]byte(tt.specJSON), &user.Spec))
+
+			k8sClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(user).Build()
+
+			updated, err := NewReconcile(k8sClient, nil).applyDefaults(context.Background(), user)
+			require.NoError(t, err)
+			require.True(t, updated, "the passwordSecret stub must force the full-object update")
+
+			got := &unstructured.Unstructured{}
+			got.SetGroupVersionKind(keycloakApi.GroupVersion.WithKind("KeycloakRealmUser"))
+			require.NoError(t, k8sClient.Get(context.Background(), types.NamespacedName{Name: "user", Namespace: "default"}, got))
+
+			value, found, err := unstructured.NestedStringSlice(got.Object, "spec", "requiredUserActions")
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantFound, found)
+			assert.Equal(t, tt.want, value)
+		})
+	}
+}
+
 func TestReconcile_ApplyDefaultsErrorWritesStatus(t *testing.T) {
 	t.Parallel()
 

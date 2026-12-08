@@ -46,10 +46,15 @@ type KeycloakRealmUserSpec struct {
 	// +optional
 	EmailVerified *bool `json:"emailVerified,omitempty"`
 
-	// RequiredUserActions is required action when user log in, example: CONFIGURE_TOTP, UPDATE_PASSWORD, UPDATE_PROFILE, VERIFY_EMAIL.
+	// RequiredUserActions is a list of actions the user must complete at the next login,
+	// for example CONFIGURE_TOTP, UPDATE_PASSWORD, UPDATE_PROFILE, VERIFY_EMAIL.
+	// Omit the field to leave the user's required actions unmanaged; set it to an empty list to
+	// remove every required action. When set, an action not listed is removed, except UPDATE_PASSWORD held in Keycloak.
+	// With reconciliationStrategy addOnly, the listed actions are added and no action is removed.
+	// A listed action is set again on each reconcile, also after the user completed it.
 	// +nullable
 	// +optional
-	RequiredUserActions []string `json:"requiredUserActions,omitempty"`
+	RequiredUserActions *[]string `json:"requiredUserActions,omitempty"`
 
 	// Roles is a list of realm roles assigned to user.
 	// Omit the field to leave the user's realm roles unmanaged; set it to an empty list to

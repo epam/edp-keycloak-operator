@@ -143,11 +143,12 @@ Before you upgrade:
 
 **`KeycloakClient` and `KeycloakRealmUser` with `reconciliationStrategy: addOnly`**
 
-1.37.0 keeps the redirect URIs and web origins of such a `KeycloakClient`, and the identity provider links of such a `KeycloakRealmUser`, that the spec does not list.
-`[]` in `redirectUris`, `webOrigins` or `identityProviders` changes nothing. A `webUrl` change leaves the old derived entries in place.
+1.37.0 keeps the redirect URIs and web origins of such a `KeycloakClient`, and the identity provider links and required actions of such a `KeycloakRealmUser`, that the spec does not list.
+`[]` in `redirectUris`, `webOrigins`, `identityProviders` or `requiredUserActions` changes nothing. A `webUrl` change leaves the old derived entries in place.
 Before 1.37.0:
 
 - `identityProviders` unlinked every provider the list did not name, also under `addOnly` (since 1.27.0);
+- `requiredUserActions` removed every action the list did not name, also under `addOnly`;
 - `redirectUris` and `webOrigins` were written as the whole list in every release, and `[]` cleared both lists (since 1.36.0).
 
 Entries removed before the upgrade are not restored. To remove an entry, remove it from the spec and in Keycloak. A `webUrl`-derived entry comes back until `webUrl` is changed or the list is set.
@@ -204,7 +205,7 @@ The query also lists client scopes that had no protocol mappers to lose. Check t
 
 **`KeycloakRealmUser` without `spec.email`, `spec.firstName` or `spec.lastName`** ([#515](https://github.com/epam/edp-keycloak-operator/issues/515))
 
-1.36.x and earlier cleared an omitted value on each reconcile, also when it was set in Keycloak. 1.37.0 does not change an omitted value of an existing user. Values cleared by earlier versions stay cleared. Removing the field from a spec keeps the last value in Keycloak. An empty string clears the value; a realm with `registrationEmailAsUsername` rejects an empty email.
+1.36.x and earlier cleared an omitted value on each reconcile, also when it was set in Keycloak. 1.37.0 does not change an omitted value of an existing user. Values cleared by earlier versions stay cleared. Removing the field from a spec keeps the last value in Keycloak. An empty string clears the value; it fails when the realm user profile requires the attribute.
 
 ```sh
 kubectl get keycloakrealmusers -A -o json | jq -r '.items[] | select(.spec.email == null or .spec.firstName == null or .spec.lastName == null) | "\(.metadata.namespace)/\(.metadata.name)"'
@@ -217,6 +218,16 @@ A resource that stores `""` keeps clearing the value on each reconcile. Remove t
 ```sh
 kubectl get keycloakrealmusers -A -o json | jq -r '.items[] | select(.spec.email == "" or .spec.firstName == "" or .spec.lastName == "") | "\(.metadata.namespace)/\(.metadata.name)"'
 ```
+
+**`KeycloakRealmUser` without `spec.requiredUserActions`** ([#515](https://github.com/epam/edp-keycloak-operator/issues/515))
+
+1.36.x and earlier removed every other required action of a user that held `UPDATE_PASSWORD`, for example after a temporary password. 1.37.0 does not manage an omitted list: removed actions stay removed. Removing the field from a spec keeps the actions. Write `requiredUserActions: []` to remove all except `UPDATE_PASSWORD` held in Keycloak; Helm drops `[]`: pass `--set-json`.
+
+```sh
+kubectl get keycloakrealmusers -A -o json | jq -r '.items[] | select(.spec.requiredUserActions == null) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+The query also lists users that had no actions to lose. Check the required actions of each listed user in Keycloak, mainly users that had a temporary password.
 
 ## From 1.35.x to 1.36.x
 
