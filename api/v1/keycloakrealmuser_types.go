@@ -18,19 +18,21 @@ type KeycloakRealmUserSpec struct {
 	// Email is a user email.
 	// Omitted: the operator does not change the email of an existing user.
 	// Set: written on create and on update. Set to an empty string to clear the value in Keycloak;
-	// a realm with registrationEmailAsUsername rejects an empty email.
+	// an empty string fails when the realm user profile requires the attribute.
 	// +optional
 	Email *string `json:"email,omitempty"`
 
 	// FirstName is a user first name.
 	// Omitted: the operator does not change the first name of an existing user.
-	// Set: written on create and on update. Set to an empty string to clear the value in Keycloak.
+	// Set: written on create and on update. Set to an empty string to clear the value in Keycloak;
+	// an empty string fails when the realm user profile requires the attribute.
 	// +optional
 	FirstName *string `json:"firstName,omitempty"`
 
 	// LastName is a user last name.
 	// Omitted: the operator does not change the last name of an existing user.
-	// Set: written on create and on update. Set to an empty string to clear the value in Keycloak.
+	// Set: written on create and on update. Set to an empty string to clear the value in Keycloak;
+	// an empty string fails when the realm user profile requires the attribute.
 	// +optional
 	LastName *string `json:"lastName,omitempty"`
 
@@ -98,8 +100,13 @@ type KeycloakRealmUserSpec struct {
 	AttributesV2 map[string][]string `json:"attributesV2,omitempty"`
 
 	// ReconciliationStrategy is a strategy for reconciliation. Possible values: full, addOnly.
-	// Default value: full. If set to addOnly, user will be created only if it does not exist. If user exists, it will not be updated.
-	// If set to full, user will be created if it does not exist, or updated if it exists.
+	// Default value: full. Both values create the user when it does not exist and update an existing user.
+	// full: a set roles, groups, identityProviders or requiredUserActions list holds exactly its entries,
+	// and so do the roles of each clientRoles entry that sets roles. A non-empty attributesV2 holds exactly its keys.
+	// requiredUserActions keeps UPDATE_PASSWORD held in Keycloak.
+	// addOnly: the listed entries are added and none is removed; attributesV2 values are merged.
+	// Both values: a clientRoles entry without roles and an empty attributesV2 change nothing;
+	// set scalar fields are written.
 	// +optional
 	ReconciliationStrategy string `json:"reconciliationStrategy,omitempty"`
 
