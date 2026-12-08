@@ -365,12 +365,98 @@ func TestProcessUserProfile(t *testing.T) {
 			live: storedAttribute(`"selector":{}`),
 		},
 		{
+			name: "empty required roles — no update",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Required: &common.UserProfileAttributeRequired{Roles: []string{}},
+			},
+			live: storedAttribute(`"required":{}`),
+		},
+		{
 			name: "edit dropped from spec: one update with empty edit",
 			spec: common.UserProfileAttribute{
 				Name:        "a",
 				Permissions: &common.UserProfileAttributePermissions{View: []string{"admin"}},
 			},
 			live: storedAttribute(`"permissions":{"view":["admin"],"edit":["admin"]}`),
+			wantUpdate: func(t *testing.T, got keycloakapi.UserProfileAttribute) {
+				t.Helper()
+
+				require.Equal(t, &keycloakapi.UserProfileAttributePermissions{
+					Edit: ptr.To([]string{}),
+					View: ptr.To([]string{"admin"}),
+				}, got.Permissions)
+			},
+		},
+		{
+			name: "permissions in another order than Keycloak keeps them — no update",
+			spec: common.UserProfileAttribute{
+				Name: "a",
+				Permissions: &common.UserProfileAttributePermissions{
+					Edit: []string{"admin"},
+					View: []string{"user", "admin"},
+				},
+			},
+			live: storedAttribute(`"permissions":{"view":["admin","user"],"edit":["admin"]}`),
+		},
+		{
+			name: "duplicate role — no update",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Required: &common.UserProfileAttributeRequired{Roles: []string{"user", "user"}, Scopes: []string{"email"}},
+			},
+			live: storedAttribute(`"required":{"roles":["user"],"scopes":["email"]}`),
+		},
+		{
+			name: "selector scopes in another order — no update",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Selector: &common.UserProfileAttributeSelector{Scopes: []string{"profile", "email"}},
+			},
+			live: storedAttribute(`"selector":{"scopes":["email","profile"]}`),
+		},
+		{
+			name: "edit in another order — no update",
+			spec: common.UserProfileAttribute{
+				Name:        "a",
+				Permissions: &common.UserProfileAttributePermissions{Edit: []string{"user", "admin"}},
+			},
+			live: storedAttribute(`"permissions":{"view":[],"edit":["admin","user"]}`),
+		},
+		{
+			name: "required scopes in another order — no update",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Required: &common.UserProfileAttributeRequired{Scopes: []string{"profile", "email"}},
+			},
+			live: storedAttribute(`"required":{"scopes":["email","profile"]}`),
+		},
+		{
+			name: "view narrowed in spec: one update with the spec list",
+			spec: common.UserProfileAttribute{
+				Name: "a",
+				Permissions: &common.UserProfileAttributePermissions{
+					Edit: []string{"admin"},
+					View: []string{"admin"},
+				},
+			},
+			live: storedAttribute(`"permissions":{"view":["admin","user"],"edit":["admin"]}`),
+			wantUpdate: func(t *testing.T, got keycloakapi.UserProfileAttribute) {
+				t.Helper()
+
+				require.Equal(t, &keycloakapi.UserProfileAttributePermissions{
+					Edit: ptr.To([]string{"admin"}),
+					View: ptr.To([]string{"admin"}),
+				}, got.Permissions)
+			},
+		},
+		{
+			name: "stored attribute without permissions: one update with the spec lists",
+			spec: common.UserProfileAttribute{
+				Name:        "a",
+				Permissions: &common.UserProfileAttributePermissions{View: []string{"admin"}},
+			},
+			live: storedAttribute(""),
 			wantUpdate: func(t *testing.T, got keycloakapi.UserProfileAttribute) {
 				t.Helper()
 

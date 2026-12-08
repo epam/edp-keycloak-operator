@@ -204,7 +204,7 @@ A cleared or stale `status.observedGeneration` writes every listed mapper once. 
 
 **`KeycloakRealm` user profile writes** ([#500](https://github.com/epam/edp-keycloak-operator/issues/500))
 
-1.36.x and earlier wrote the realm user profile on every reconcile when an attribute omitted `permissions.edit`, `permissions.view`, `required.roles`, `required.scopes` or `selector.scopes`. An omitted `permissions.edit` or `permissions.view` also logged an admin UPDATE event in Keycloak on each reconcile. 1.37.0 writes the user profile only when it differs from the spec. No action required.
+1.36.x and earlier wrote the realm user profile on every reconcile when an attribute omitted `permissions.edit`, `permissions.view`, `required.roles`, `required.scopes` or `selector.scopes`, listed a `permissions`, `required` or `selector` list in another order than Keycloak keeps it, or listed an entry twice. An omitted `permissions.edit` or `permissions.view` also logged an admin UPDATE event in Keycloak on each reconcile. 1.37.0 writes the user profile only when it differs from the spec. No action required.
 
 **`KeycloakClientScope` without `spec.protocolMappers`**
 
