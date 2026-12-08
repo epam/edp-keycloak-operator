@@ -202,6 +202,10 @@ The query also lists clients that had no protocol mappers to lose. Check the pro
 
 A cleared or stale `status.observedGeneration` writes every listed mapper once. A `protocol` change of an existing mapper is not applied: Keycloak keeps the old `protocol`; delete and re-create the mapper. Values of `userinfo.token.claim` and `introspection.token.claim` other than lowercase `true` or `false` are written on every reconcile; use lowercase.
 
+**`KeycloakRealm` user profile writes** ([#500](https://github.com/epam/edp-keycloak-operator/issues/500))
+
+1.36.x and earlier wrote the realm user profile on every reconcile when an attribute omitted `permissions.edit`, `permissions.view`, `required.roles`, `required.scopes` or `selector.scopes`. An omitted `permissions.edit` or `permissions.view` also logged an admin UPDATE event in Keycloak on each reconcile. 1.37.0 writes the user profile only when it differs from the spec. No action required.
+
 **`KeycloakClientScope` without `spec.protocolMappers`**
 
 1.36.0 and earlier removed every protocol mapper of such a client scope, also mappers added in Keycloak. 1.37.0 does not manage an omitted list. It does not restore the mappers that earlier versions removed. Removing the field from a spec keeps the mappers it created. Write `protocolMappers: []` to remove all; Helm drops `[]`: pass `--set-json`.

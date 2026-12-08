@@ -79,6 +79,18 @@ var _ = Describe("KeycloakRealm idempotent reconcile", Ordered, func() {
 					InternationalizationEnabled: ptr.To(true),
 					SupportedLocales:            []string{"en", "de", "uk"},
 				},
+				UserProfileConfig: &common.UserProfileConfig{
+					Attributes: []common.UserProfileAttribute{
+						{
+							Name:        "idem-view-only",
+							Permissions: &common.UserProfileAttributePermissions{View: []string{"admin", "user"}},
+						},
+						{
+							Name:     "idem-required-roles",
+							Required: &common.UserProfileAttributeRequired{Roles: []string{"user"}},
+						},
+					},
+				},
 			},
 		}
 		Expect(k8sClient.Create(ctx, cr)).To(Succeed())

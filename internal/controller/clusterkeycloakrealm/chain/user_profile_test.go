@@ -2,6 +2,7 @@ package chain
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/go-logr/logr"
@@ -116,6 +117,51 @@ func TestUserProfile_ServeRequest(t *testing.T) {
 						},
 						Groups: &[]keycloakapi.UserProfileGroup{},
 					}, nil, nil)
+
+				return &keycloakapi.KeycloakClient{Users: mockUsers}
+			},
+			wantErr: require.NoError,
+		},
+		{
+			name: "attributes with omitted lists already in sync — no update",
+			realm: &keycloakApi.ClusterKeycloakRealm{
+				Spec: keycloakApi.ClusterKeycloakRealmSpec{
+					RealmName: "realm",
+					UserProfileConfig: &common.UserProfileConfig{
+						Attributes: []common.UserProfileAttribute{
+							{
+								Name:        "view-only",
+								Permissions: &common.UserProfileAttributePermissions{View: []string{"admin", "user"}},
+							},
+							{
+								Name:     "required-roles",
+								Required: &common.UserProfileAttributeRequired{Roles: []string{"user"}},
+							},
+							{
+								Name:     "empty-selector",
+								Selector: &common.UserProfileAttributeSelector{},
+							},
+						},
+					},
+				},
+			},
+			kClient: func(t *testing.T) *keycloakapi.KeycloakClient {
+				mockUsers := keycloakapimocks.NewMockUsersClient(t)
+
+				stored := &keycloakapi.UserProfileConfig{}
+				require.NoError(t, json.Unmarshal([]byte(`{
+					"attributes": [
+						{"name":"view-only","displayName":"","validations":{},"annotations":{},"multivalued":false,
+						 "permissions":{"view":["admin","user"],"edit":[]}},
+						{"name":"required-roles","displayName":"","validations":{},"annotations":{},"multivalued":false,
+						 "required":{"roles":["user"]}},
+						{"name":"empty-selector","displayName":"","validations":{},"annotations":{},"multivalued":false,
+						 "selector":{}}
+					],
+					"groups": []
+				}`), stored))
+
+				mockUsers.On("GetUsersProfile", mock.Anything, "realm").Return(stored, nil, nil)
 
 				return &keycloakapi.KeycloakClient{Users: mockUsers}
 			},

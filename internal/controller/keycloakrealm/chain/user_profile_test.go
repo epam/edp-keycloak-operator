@@ -2,6 +2,7 @@ package chain
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/go-logr/logr"
@@ -132,6 +133,283 @@ func TestUserProfileConfigSpecToModel(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got := userProfileConfigSpecToModel(tt.spec)
 			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestUserProfileConfigAttributeSpecToModel_OmittedLists(t *testing.T) {
+	want := func(mutate func(*keycloakapi.UserProfileAttribute)) keycloakapi.UserProfileAttribute {
+		attr := keycloakapi.UserProfileAttribute{
+			DisplayName: ptr.To(""),
+			Name:        ptr.To("a"),
+			Multivalued: ptr.To(false),
+			Annotations: &map[string]any{},
+			Validations: &map[string]map[string]any{},
+		}
+		mutate(&attr)
+
+		return attr
+	}
+
+	tests := []struct {
+		name string
+		spec common.UserProfileAttribute
+		want keycloakapi.UserProfileAttribute
+	}{
+		{
+			name: "view set, edit omitted",
+			spec: common.UserProfileAttribute{
+				Name:        "a",
+				Permissions: &common.UserProfileAttributePermissions{View: []string{"admin", "user"}},
+			},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Permissions = &keycloakapi.UserProfileAttributePermissions{
+					Edit: ptr.To([]string{}),
+					View: ptr.To([]string{"admin", "user"}),
+				}
+			}),
+		},
+		{
+			name: "edit set, view omitted",
+			spec: common.UserProfileAttribute{
+				Name:        "a",
+				Permissions: &common.UserProfileAttributePermissions{Edit: []string{"admin"}},
+			},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Permissions = &keycloakapi.UserProfileAttributePermissions{
+					Edit: ptr.To([]string{"admin"}),
+					View: ptr.To([]string{}),
+				}
+			}),
+		},
+		{
+			name: "empty permissions",
+			spec: common.UserProfileAttribute{
+				Name:        "a",
+				Permissions: &common.UserProfileAttributePermissions{},
+			},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Permissions = &keycloakapi.UserProfileAttributePermissions{
+					Edit: ptr.To([]string{}),
+					View: ptr.To([]string{}),
+				}
+			}),
+		},
+		{
+			name: "explicit empty edit",
+			spec: common.UserProfileAttribute{
+				Name: "a",
+				Permissions: &common.UserProfileAttributePermissions{
+					Edit: []string{},
+					View: []string{"admin"},
+				},
+			},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Permissions = &keycloakapi.UserProfileAttributePermissions{
+					Edit: ptr.To([]string{}),
+					View: ptr.To([]string{"admin"}),
+				}
+			}),
+		},
+		{
+			name: "required roles only",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Required: &common.UserProfileAttributeRequired{Roles: []string{"user"}},
+			},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Required = &keycloakapi.UserProfileAttributeRequired{Roles: ptr.To([]string{"user"})}
+			}),
+		},
+		{
+			name: "required scopes only",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Required: &common.UserProfileAttributeRequired{Scopes: []string{"email"}},
+			},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Required = &keycloakapi.UserProfileAttributeRequired{Scopes: ptr.To([]string{"email"})}
+			}),
+		},
+		{
+			name: "empty required",
+			spec: common.UserProfileAttribute{Name: "a", Required: &common.UserProfileAttributeRequired{}},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Required = &keycloakapi.UserProfileAttributeRequired{}
+			}),
+		},
+		{
+			name: "empty selector",
+			spec: common.UserProfileAttribute{Name: "a", Selector: &common.UserProfileAttributeSelector{}},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Selector = &keycloakapi.UserProfileAttributeSelector{}
+			}),
+		},
+		{
+			name: "explicit empty required roles",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Required: &common.UserProfileAttributeRequired{Roles: []string{}},
+			},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Required = &keycloakapi.UserProfileAttributeRequired{}
+			}),
+		},
+		{
+			name: "explicit empty required scopes",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Required: &common.UserProfileAttributeRequired{Scopes: []string{}},
+			},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Required = &keycloakapi.UserProfileAttributeRequired{}
+			}),
+		},
+		{
+			name: "explicit empty selector scopes",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Selector: &common.UserProfileAttributeSelector{Scopes: []string{}},
+			},
+			want: want(func(a *keycloakapi.UserProfileAttribute) {
+				a.Selector = &keycloakapi.UserProfileAttributeSelector{}
+			}),
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := userProfileConfigAttributeSpecToModel(&tt.spec)
+
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
+
+// userProfileFromJSON decodes a user profile in the form Keycloak returns it.
+func userProfileFromJSON(t *testing.T, raw string) *keycloakapi.UserProfileConfig {
+	t.Helper()
+
+	profile := &keycloakapi.UserProfileConfig{}
+	require.NoError(t, json.Unmarshal([]byte(raw), profile))
+
+	return profile
+}
+
+// storedAttribute is an attribute as Keycloak returns it; facet is a JSON object member or empty.
+func storedAttribute(facet string) string {
+	if facet != "" {
+		facet = "," + facet
+	}
+
+	return `{"name":"a","displayName":"","validations":{},"annotations":{},"multivalued":false` + facet + `}`
+}
+
+func TestProcessUserProfile(t *testing.T) {
+	tests := []struct {
+		name string
+		spec common.UserProfileAttribute
+		// live is the attribute JSON Keycloak returns.
+		live string
+		// wantUpdate is nil when no write is expected; UpdateUsersProfile is then not stubbed.
+		wantUpdate func(t *testing.T, got keycloakapi.UserProfileAttribute)
+	}{
+		{
+			name: "view set, edit omitted — no update",
+			spec: common.UserProfileAttribute{
+				Name:        "a",
+				Permissions: &common.UserProfileAttributePermissions{View: []string{"admin", "user"}},
+			},
+			live: storedAttribute(`"permissions":{"view":["admin","user"],"edit":[]}`),
+		},
+		{
+			name: "edit set, view omitted — no update",
+			spec: common.UserProfileAttribute{
+				Name:        "a",
+				Permissions: &common.UserProfileAttributePermissions{Edit: []string{"admin"}},
+			},
+			live: storedAttribute(`"permissions":{"view":[],"edit":["admin"]}`),
+		},
+		{
+			name: "empty permissions — no update",
+			spec: common.UserProfileAttribute{
+				Name:        "a",
+				Permissions: &common.UserProfileAttributePermissions{},
+			},
+			live: storedAttribute(`"permissions":{"view":[],"edit":[]}`),
+		},
+		{
+			name: "required roles only — no update",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Required: &common.UserProfileAttributeRequired{Roles: []string{"user"}},
+			},
+			live: storedAttribute(`"required":{"roles":["user"]}`),
+		},
+		{
+			name: "required scopes only — no update",
+			spec: common.UserProfileAttribute{
+				Name:     "a",
+				Required: &common.UserProfileAttributeRequired{Scopes: []string{"email"}},
+			},
+			live: storedAttribute(`"required":{"scopes":["email"]}`),
+		},
+		{
+			name: "empty required — no update",
+			spec: common.UserProfileAttribute{Name: "a", Required: &common.UserProfileAttributeRequired{}},
+			live: storedAttribute(`"required":{}`),
+		},
+		{
+			name: "empty selector — no update",
+			spec: common.UserProfileAttribute{Name: "a", Selector: &common.UserProfileAttributeSelector{}},
+			live: storedAttribute(`"selector":{}`),
+		},
+		{
+			name: "edit dropped from spec: one update with empty edit",
+			spec: common.UserProfileAttribute{
+				Name:        "a",
+				Permissions: &common.UserProfileAttributePermissions{View: []string{"admin"}},
+			},
+			live: storedAttribute(`"permissions":{"view":["admin"],"edit":["admin"]}`),
+			wantUpdate: func(t *testing.T, got keycloakapi.UserProfileAttribute) {
+				t.Helper()
+
+				require.Equal(t, &keycloakapi.UserProfileAttributePermissions{
+					Edit: ptr.To([]string{}),
+					View: ptr.To([]string{"admin"}),
+				}, got.Permissions)
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockUsers := keycloakapimocks.NewMockUsersClient(t)
+
+			mockUsers.On("GetUsersProfile", mock.Anything, "realm").
+				Return(userProfileFromJSON(t, `{"attributes":[`+tt.live+`],"groups":[]}`), nil, nil)
+
+			if tt.wantUpdate != nil {
+				mockUsers.On("UpdateUsersProfile", mock.Anything, "realm", mock.Anything).
+					Run(func(args mock.Arguments) {
+						sent, ok := args.Get(2).(keycloakapi.UserProfileConfig)
+						require.True(t, ok)
+						require.NotNil(t, sent.Attributes)
+						require.Len(t, *sent.Attributes, 1)
+
+						tt.wantUpdate(t, (*sent.Attributes)[0])
+					}).
+					Return(&keycloakapi.UserProfileConfig{}, nil, nil).
+					Once()
+			}
+
+			err := ProcessUserProfile(
+				ctrl.LoggerInto(context.Background(), logr.Discard()),
+				"realm",
+				&common.UserProfileConfig{Attributes: []common.UserProfileAttribute{tt.spec}},
+				&keycloakapi.KeycloakClient{Users: mockUsers},
+			)
+			require.NoError(t, err)
 		})
 	}
 }
