@@ -152,7 +152,15 @@ Before 1.37.0:
 - `redirectUris` and `webOrigins` were written as the whole list in every release, and `[]` cleared both lists (since 1.36.0).
 
 Entries removed before the upgrade are not restored. To remove an entry, remove it from the spec and in Keycloak. A `webUrl`-derived entry comes back until `webUrl` is changed or the list is set.
-`reconciliationStrategy: full` applies to the whole resource: it removes every unlisted entry of every facet (protocol mappers, roles, groups, scope mappings, authorization), not only these lists. Review them before you switch.
+`reconciliationStrategy: full` applies to the whole resource, not only these lists; removing the field sets it too, as `full` is the default. In 1.37.0 it removes every unlisted entry of every facet the spec sets and leaves a facet the spec omits alone; 1.36.x and earlier also remove the protocol mappers of a `KeycloakClient` without `spec.protocolMappers` (see "`KeycloakClient` without `spec.protocolMappers`" below). Review the facets before you switch:
+
+- `clientRolesV2: []`, `associatedClientRoles: []` and a `KeycloakRealmUser` `attributesV2: {}` count as omitted.
+- The deprecated `KeycloakClient` `clientRoles` is copied into an empty `clientRolesV2`.
+- `clientRoles` of `serviceAccount`, `scopeMappings` and `KeycloakRealmUser` manage only the clients they name; `[]` there, or an entry without `roles`, changes nothing.
+- A set `KeycloakClient` `authorization` removes every resource, scope, policy and permission it does not list, except `Default Resource`, `Default Policy` and `Default Permission`.
+- An omitted `redirectUris` or `webOrigins` with `webUrl` set is written as the `webUrl`-derived entry; other entries are removed.
+- `requiredUserActions` keeps an `UPDATE_PASSWORD` held in Keycloak.
+- A client role that a non-empty `clientRolesV2` does not list is deleted. Keycloak deletes every assignment of the role with it: user and group mappings, scope mappings, its place in composite roles, `default-roles-<realm>` included, and its fine-grained admin permissions. Re-creating the role restores none of them.
 
 ```sh
 kubectl get keycloakclients,keycloakrealmusers -A -o json | jq -r '.items[] | select(.spec.reconciliationStrategy == "addOnly") | "\(.kind) \(.metadata.namespace)/\(.metadata.name)"'
@@ -167,7 +175,8 @@ With `reconciliationStrategy: addOnly`, earlier releases removed composites of `
 - 1.33.0 to 1.36.x: for each role with a non-empty `associatedClientRoles`.
 - 1.29.0 to 1.32.x: for each role; a role with an empty or omitted `associatedClientRoles` lost all its composites.
 
-1.37.0 keeps them. The removed composites stay removed. Under `addOnly`, a name removed from `associatedClientRoles` stays a composite in Keycloak; remove it in Keycloak or use `reconciliationStrategy: full`.
+1.37.0 keeps them. The removed composites stay removed. Under `addOnly`, a name removed from `associatedClientRoles` stays a composite in Keycloak. Remove it in Keycloak: `GET /admin/realms/<realm>/clients?clientId=<clientId>` returns a list; its first element holds the client `id`. `GET /admin/realms/<realm>/clients/<id>/roles/<role>/composites`, `<role>` URL-encoded, lists the composites of every realm and client; match on `name` and `containerId` for its `id`. `DELETE` on the same path with the body `[{"id":"<composite-id>"}]` removes one.
+Do not set `reconciliationStrategy: full` or remove the field (`full` is the default) to remove a composite. `full` deletes every client role that a non-empty `clientRolesV2` does not list, with every assignment of it (see the `addOnly` note under "Before you upgrade"). It removes composites only of a role whose `associatedClientRoles` is not empty, and then every composite the list does not name, realm roles and roles of other clients too.
 
 ```sh
 kubectl get keycloakclients -A -o json | jq -r '.items[] | select(.spec.reconciliationStrategy == "addOnly") | .metadata as $m | .spec.clientRolesV2[]? | "\($m.namespace)/\($m.name) \(.name) \((.associatedClientRoles // []) | length)"'
