@@ -21,7 +21,7 @@ value of the item's `state.md`.
 On the kind testbed with a scratch slug, in an item worktree made for it: `claude -w lane-smoke`
 from `<main>` (`references/testbed.md` "Shared cluster"); about 15 minutes. `L` = `bash <root>/.claude/skills/lane/scripts/lane.sh`,
 `W` = `<root>/.work/lane-smoke`. (X) marks the image helper, the only excluded command: run the printed `NEXT=`
-line bare. Stop at the first unexpected result line.
+line exactly as printed, nothing appended (no pipe, redirect or `&&`). Stop at the first unexpected result line.
 
 ```
 L lock show                                                      expect: crd-lock: - (or the live crd items)

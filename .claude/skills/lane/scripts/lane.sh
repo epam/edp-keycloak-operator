@@ -59,7 +59,8 @@ lane.sh [--dry-run] <command> [args]      checkout: $ROOT_DIR
 
 Exit codes: 0 OK, 1 FAIL, 2 STOP (precondition), 3 usage. Logs: <work>/logs/.
 Sandbox: every command runs inside it. The image helper ~/$IMAGE_HELPER (a copy of scripts/lane-image.sh)
-is the only excluded command, in the Lead's session only: the Lead calls it bare, as the NEXT= line prints it.
+is the only excluded command, in the Lead's session only: run the NEXT= line exactly as printed, with no
+pipe, redirect, 2>&1, ; or &&; any addition runs it sandboxed and fails with "permission denied ... docker.sock".
 EOF
     ;;
   *)

@@ -23,7 +23,7 @@ comment change goes through the Developer or the Fixer. Report each **done** lin
 | Path | Holds |
 |---|---|
 | `scripts/lane.sh` | the mechanical jobs; `bash <root>/.claude/skills/lane/scripts/lane.sh help` |
-| `scripts/lane-image.sh` | the image helper; unsandboxed for the Lead only (`testbed.md`) |
+| `scripts/lane-image.sh` | the image helper; the Lead runs its `NEXT=` line exactly as printed, nothing appended (`testbed.md`) |
 | `scripts/lib/env.sh` | every repo constant, once |
 | `roles/*.md` | one file per agent role; every agent reads `_common.md` |
 | `references/` | `lead.md`: the Lead's procedures, named by the steps below; the rest: role files say who reads what |
@@ -31,7 +31,7 @@ comment change goes through the Developer or the Fixer. Report each **done** lin
 
 ## Terms
 
-`<root>` = `<tree>`: the session's checkout (a clone or git worktree) on `<branch>` (`fix/<slug>-<summary>`; `feat/` for a feature). `<slug>`: `issue<N>`, `item<N>`, or the first
+`<root>` = `<tree>`: the session's checkout on `<branch>` (`fix/<slug>-<summary>`; `feat/` for a feature). `<slug>`: `issue<N>`, `item<N>`, or the first
 words of inline text. `<work>` = `<root>/.work/<slug>/`. `<src>` =
 `<work>/master-src`, an export of `<base>` without history (`<base>`: the upstream ref at intake,
 `origin/master` unless `--base`; `lane.sh rebase` moves both). `<ns>` = `<slug>`;
@@ -86,7 +86,7 @@ its notified figures, else wall-clock ms and `-`. Step 8 reports `lane.sh state 
 - **Caps.** Design review: 2 rounds per entry to step 4. QA failure: 2 in total, re-checks included.
   Developer and Fixer: 2 failed attempts per stage. At a cap: stop, report the evidence, Cleanup.
 - **Cleanup needs an answer.** At every stop and in step 8 after the PR URL: report and ask: keep, tear down the
-  cluster side. Teardown = `lane.sh teardown <work>`, then its `NEXT=` image removal (bare); hand the user
+  cluster side. Teardown = `lane.sh teardown <work>`, then its `NEXT=` image removal; hand the user
   the other commands it prints.
 - **User gates.** Design approval (step 4). The user runs every outward command: the push, `gh pr create`,
   `gh issue comment`. The Lead drafts, never runs, not even on an approval in chat.
