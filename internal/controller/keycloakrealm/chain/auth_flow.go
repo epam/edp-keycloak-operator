@@ -7,6 +7,7 @@ import (
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
 	"github.com/epam/edp-keycloak-operator/internal/controller/keycloakrealm/chain/handler"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
+	"github.com/epam/edp-keycloak-operator/pkg/realmbuilder"
 )
 
 type AuthFlow struct {
@@ -15,14 +16,11 @@ type AuthFlow struct {
 
 func (a AuthFlow) ServeRequest(ctx context.Context, realm *keycloakApi.KeycloakRealm, kClient *keycloakapi.KeycloakClient) error {
 	rLog := log.WithValues("realm name", realm.Spec.RealmName)
-	rLog.Info("Start configuring keycloak realm auth flow", "flow", realm.Spec.BrowserFlow)
+	rLog.Info("Start configuring keycloak realm auth flow")
 
-	if realm.Spec.BrowserFlow == nil {
-		rLog.Info("Browser flow is empty, exit")
-		return nextServeOrNil(ctx, a.next, realm, kClient)
-	}
+	bindings := realmbuilder.BuildFlowBindingsFromV1(realm)
 
-	if _, err := kClient.Realms.SetRealmBrowserFlow(ctx, realm.Spec.RealmName, *realm.Spec.BrowserFlow); err != nil {
+	if err := realmbuilder.ApplyRealmFlowBindings(ctx, realm.Spec.RealmName, bindings, kClient.Realms); err != nil {
 		return fmt.Errorf("unable to set realm auth flow: %w", err)
 	}
 

@@ -194,7 +194,7 @@ func TestRealmClient_SetRealmBrowserFlow(t *testing.T) {
 	require.NotNil(t, resp)
 
 	// "browser" is the default flow that always exists in every Keycloak realm
-	resp, err = c.Realms.SetRealmBrowserFlow(ctx, realmName, "browser")
+	resp, err = c.Realms.SetRealmBrowserFlow(ctx, realmName, "browser") //nolint:staticcheck // deprecated method under test
 	require.NoError(t, err)
 	require.NotNil(t, resp)
 	require.NotNil(t, resp.HTTPResponse)
@@ -219,7 +219,9 @@ func TestRealmClient_SetRealmBrowserFlow_RealmNotFound(t *testing.T) {
 	)
 	require.NoError(t, err)
 
-	resp, err := c.Realms.SetRealmBrowserFlow(context.Background(), "nonexistent-realm-12345", "browser")
+	resp, err := c.Realms.SetRealmBrowserFlow( //nolint:staticcheck // deprecated method under test
+		context.Background(), "nonexistent-realm-12345", "browser",
+	)
 	require.Error(t, err)
 	require.True(t, keycloakapi.IsNotFound(err))
 	require.NotNil(t, resp)
@@ -476,7 +478,7 @@ func TestRealmClient_SetRealmBrowserFlow_NonJSONBody(t *testing.T) {
 			kc, err := keycloakapi.NewKeycloakClient(ctx, server.GetURL(), "admin-cli", keycloakapi.WithClientSecret("secret"))
 			require.NoError(t, err)
 
-			resp, err := kc.Realms.SetRealmBrowserFlow(ctx, "test-realm", "browser")
+			resp, err := kc.Realms.SetRealmBrowserFlow(ctx, "test-realm", "browser") //nolint:staticcheck // deprecated method under test
 			require.ErrorIs(t, err, keycloakapi.ErrNilRealmRepresentation)
 			require.NotNil(t, resp)
 		})

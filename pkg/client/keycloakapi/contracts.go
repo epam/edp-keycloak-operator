@@ -133,6 +133,9 @@ type RealmClient interface {
 	// DeleteRealm deletes a realm by name.
 	DeleteRealm(ctx context.Context, realm string) (*Response, error)
 	// SetRealmBrowserFlow sets the browser authentication flow for a realm.
+	//
+	// Deprecated: binds without checking that the alias names a top-level flow; use
+	// realmbuilder.ApplyRealmFlowBindings.
 	SetRealmBrowserFlow(ctx context.Context, realm string, flowAlias string) (*Response, error)
 	// GetAuthenticationFlows returns all authentication flows for a realm.
 	GetAuthenticationFlows(ctx context.Context, realm string) ([]AuthenticationFlowRepresentation, *Response, error)

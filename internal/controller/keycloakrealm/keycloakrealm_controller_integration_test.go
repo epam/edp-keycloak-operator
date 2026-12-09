@@ -25,6 +25,8 @@ var (
 	realmLogin      = testutils.RealmName("test-realm-login")
 	realmSSOSession = testutils.RealmName("test-realm-sso-session")
 	realmBruteForce = testutils.RealmName("test-realm-brute-force")
+
+	realmFlowBindings = testutils.RealmName("test-realm-flow-bindings")
 )
 
 var _ = Describe("KeycloakRealm controller", Ordered, func() {
@@ -645,5 +647,83 @@ var _ = Describe("KeycloakRealm controller", Ordered, func() {
 
 			return k8sErrors.IsNotFound(err)
 		}, timeout, interval).Should(BeTrue(), "KeycloakRealm with BruteForceDetection should be deleted")
+	})
+	It("Should bind the realm's authentication flows once they exist", func() {
+		const crName = "test-keycloak-realm-flow-bindings"
+
+		key := types.NamespacedName{Name: crName, Namespace: ns}
+
+		builtIn := map[string]string{
+			"registration":       "flow-bindings-registration",
+			"direct grant":       "flow-bindings-direct-grant",
+			"reset credentials":  "flow-bindings-reset",
+			"clients":            "flow-bindings-clients",
+			"docker auth":        "flow-bindings-docker",
+			"first broker login": "flow-bindings-first-broker",
+		}
+
+		By("Creating KeycloakRealm whose six bindings name flows that do not exist")
+		cr := &keycloakApi.KeycloakRealm{
+			ObjectMeta: metav1.ObjectMeta{Name: crName, Namespace: ns},
+			Spec: keycloakApi.KeycloakRealmSpec{
+				RealmName:                realmFlowBindings,
+				KeycloakRef:              common.KeycloakRef{Name: keycloakCR, Kind: keycloakApi.KeycloakKind},
+				RegistrationFlow:         ptr.To(builtIn["registration"]),
+				DirectGrantFlow:          ptr.To(builtIn["direct grant"]),
+				ResetCredentialsFlow:     ptr.To(builtIn["reset credentials"]),
+				ClientAuthenticationFlow: ptr.To(builtIn["clients"]),
+				DockerAuthenticationFlow: ptr.To(builtIn["docker auth"]),
+				FirstBrokerLoginFlow:     ptr.To(builtIn["first broker login"]),
+			},
+		}
+		Expect(k8sClient.Create(ctx, cr)).Should(Succeed())
+		DeferCleanup(func() {
+			Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, cr))).Should(Succeed())
+			Eventually(func() bool {
+				return k8sErrors.IsNotFound(k8sClient.Get(ctx, key, &keycloakApi.KeycloakRealm{}))
+			}, timeout, interval).Should(BeTrue(), "KeycloakRealm should be deleted")
+		})
+
+		By("Waiting for the flow step to report the missing flows")
+		Eventually(func(g Gomega) {
+			got := &keycloakApi.KeycloakRealm{}
+			g.Expect(k8sClient.Get(ctx, key, got)).Should(Succeed())
+			g.Expect(got.Status.Available).Should(BeFalse())
+			g.Expect(got.Status.Value).Should(ContainSubstring("KeycloakAuthFlow with topLevel true"))
+			g.Expect(got.Status.Value).Should(ContainSubstring("top-level authentication flows"))
+		}, testutils.LongWait, interval).Should(Succeed())
+
+		By("Verifying no binding changed")
+		realm, _, err := keycloakApiClient.Realms.GetRealm(ctx, realmFlowBindings)
+		Expect(err).ShouldNot(HaveOccurred())
+		Expect(realm.RegistrationFlow).Should(Equal(ptr.To("registration")))
+		Expect(realm.ResetCredentialsFlow).Should(Equal(ptr.To("reset credentials")))
+
+		By("Creating the flows")
+		for source, alias := range builtIn {
+			_, err := keycloakApiClient.AuthFlows.CopyAuthFlow(ctx, realmFlowBindings, source, alias)
+			Expect(err).ShouldNot(HaveOccurred())
+		}
+
+		By("Forcing a reconcile")
+		Eventually(func() error {
+			return testutils.Nudge(ctx, k8sClient, key, &keycloakApi.KeycloakRealm{})
+		}, testutils.LongWait, interval).Should(Succeed())
+
+		By("Verifying the six bindings in Keycloak")
+		Eventually(func(g Gomega) {
+			got := &keycloakApi.KeycloakRealm{}
+			g.Expect(k8sClient.Get(ctx, key, got)).Should(Succeed())
+			g.Expect(got.Status.Available).Should(BeTrue())
+
+			realm, _, err := keycloakApiClient.Realms.GetRealm(ctx, realmFlowBindings)
+			g.Expect(err).ShouldNot(HaveOccurred())
+			g.Expect(realm.RegistrationFlow).Should(Equal(ptr.To(builtIn["registration"])))
+			g.Expect(realm.DirectGrantFlow).Should(Equal(ptr.To(builtIn["direct grant"])))
+			g.Expect(realm.ResetCredentialsFlow).Should(Equal(ptr.To(builtIn["reset credentials"])))
+			g.Expect(realm.ClientAuthenticationFlow).Should(Equal(ptr.To(builtIn["clients"])))
+			g.Expect(realm.DockerAuthenticationFlow).Should(Equal(ptr.To(builtIn["docker auth"])))
+			g.Expect(realm.FirstBrokerLoginFlow).Should(Equal(ptr.To(builtIn["first broker login"])))
+		}, testutils.LongWait, interval).Should(Succeed())
 	})
 })
