@@ -27,10 +27,17 @@ const (
 
 // Nudge forces a reconcile of the object at key by stamping NudgeAnnotation.
 // metadata.generation stays unchanged, so the controller takes its steady-state path.
+// The annotation goes in a merge patch without resourceVersion: a concurrent status write by the
+// controller does not conflict with it.
 // Pass an empty obj of the target type; Nudge fills it from the cluster.
 func Nudge(ctx context.Context, c client.Client, key types.NamespacedName, obj client.Object) error {
 	if err := c.Get(ctx, key, obj); err != nil {
 		return fmt.Errorf("get %s: %w", key, err)
+	}
+
+	base, ok := obj.DeepCopyObject().(client.Object)
+	if !ok {
+		return fmt.Errorf("copy %s: %T is not a client.Object", key, obj)
 	}
 
 	annotations := obj.GetAnnotations()
@@ -41,8 +48,8 @@ func Nudge(ctx context.Context, c client.Client, key types.NamespacedName, obj c
 	annotations[NudgeAnnotation] = time.Now().Format(time.RFC3339Nano)
 	obj.SetAnnotations(annotations)
 
-	if err := c.Update(ctx, obj); err != nil {
-		return fmt.Errorf("update %s: %w", key, err)
+	if err := c.Patch(ctx, obj, client.MergeFrom(base)); err != nil {
+		return fmt.Errorf("patch %s: %w", key, err)
 	}
 
 	return nil
