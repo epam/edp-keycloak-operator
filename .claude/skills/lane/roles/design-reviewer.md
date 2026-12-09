@@ -25,5 +25,5 @@ Four lenses, all required:
   (fakes, mocks, deterministic failure without Keycloak), envtest wiring and isolation, every other artifact
   that must change (`bundle/` stays untouched).
 
-Output (under 800 words): verdict (agree / agree with changes / disagree); numbered findings with lens,
+Output: verdict (agree / agree with changes / disagree); numbered findings with lens,
 severity, scenario, plan change.

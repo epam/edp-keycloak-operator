@@ -28,8 +28,8 @@ jobs:
       - name: Check Commit Format
         uses: gsactions/commit-message-checker@v2
         with:
-          pattern: '^(fix|feat|docs|style|refactor|test|chore){1}(\([\w\-\.]+\))?(!)?: .+( (#\d+))?$'
-          error: 'Your commit message should be in the format "type: Description (#issue)". Example: "fix: Update build (#33)"'
+          pattern: '^(feat|fix|docs|style|refactor|perf|test|chore|build|ci|revert){1}(\([\w\-\.]+\))?(!)?: [^\n]+'
+          error: 'Your commit message should be in the format "type(scope): description". Example: "fix(keycloakclient): skip the update when Keycloak matches the spec"'
           excludeDescription: 'true'
           excludeTitle: 'true'
           checkAllCommitMessages: 'true'
@@ -38,8 +38,9 @@ jobs:
       - name: Check Line Length
         uses: gsactions/commit-message-checker@v2
         with:
-          pattern: '.{0,50}'
-          error: 'The maximum line length of 50 characters is exceeded.'
+          pattern: '^.{1,100}(\n.{0,120})*$'
+          flags: 'u'
+          error: 'The commit subject exceeds 100 characters or a body line exceeds 120.'
           excludeDescription: 'true'
           excludeTitle: 'true'
           checkAllCommitMessages: 'true'

@@ -14,5 +14,5 @@ findings to the changed lines or lines the change made wrong. Read `references/g
   subject, bullet count, user-facing words and footer per "Message"; detail beyond it (function names,
   error texts, test lists) is a finding that moves it to the PR body. You are the only review of commit messages.
 
-Output (under 600 words): numbered findings with `file:line`, category, current text and replacement
+Output: numbered findings with `file:line`, category, current text and replacement
 (before/after for code), risk; or "nothing worth changing".

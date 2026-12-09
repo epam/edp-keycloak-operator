@@ -100,13 +100,22 @@ reconcile, data loss beyond stated limits, tests green on broken code)`.
 ## Fix round (step 7)
 
 One verdict table `verdicts-<round>.md` per review round; the first round holds every review of the frozen
-commit, the re-review is the next round. `state set pre-fix-head=<HEAD before the round>`. A fresh fixer
-applies every accepted row, wording included, and commits one `fixup!` per target commit (`roles/fixer.md`).
+commit, the re-review is the next round. `state set pre-fix-head=<HEAD before the round>`. The accepted
+rows go to:
+
+- the Lead, when every row changes only a commit message or a comment that is neither under the CRD paths
+  of `env.sh` nor a `+kubebuilder` marker (both feed generated files): edit, `lint-fix` through Make (the
+  form in `roles/_common.md`), `lane.sh tests <work>` to `RESULT=OK`, one `fixup!` per target commit
+  (`git-history.md` "Fixup"); a commit-message row becomes a reword file. After 2 failed attempts the rows
+  go to the fixer.
+- the fixer otherwise: the developer agent, resumed with role fixer (`roles/fixer.md`). It applies every
+  accepted row, wording included, and commits one `fixup!` per target commit.
+
 Then:
 
-- production code changed: one re-review (above; its accepted findings go to a fresh fixer, whose commits
+- production code changed: one re-review (above; its accepted findings go the same way, and those commits
   get no third review), then `state set qa-run=<n + 1>` and one QA re-check (mode recheck) on the HEAD after
-  that fixer's commits, built by the Lead (`lane.sh build <work> fix --run <n + 1>`, its `NEXT=`, the tag to
+  those commits, built by the Lead (`lane.sh build <work> fix --run <n + 1>`, its `NEXT=`, the tag to
   QA): the rows the round touched, named from the verdict tables, plus a smoke set (one
   error row, one OK row, one regression row). A re-check failure counts toward the QA cap: at the cap stop,
   else route it as a QA failure and repeat step 7 on the new commits.

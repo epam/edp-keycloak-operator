@@ -100,20 +100,20 @@ While the prerequisites above must be satisfied prior to having your pull reques
 
 * Use the present tense ("add feature" not "added feature")
 * Use the imperative mood ("move cursor to..." not "moves cursor to...")
-* Limit the first line to 72 characters or less
-* Use conventional commit format: `type(optional-scope): description (#issue_number)`
+* Limit the first line to 100 characters and body lines to 120
+* Use conventional commit format: `type(optional-scope): description`
 * Reference issues and pull requests liberally after the first line
 
 **Commit Message Format:**
 ```
-feat(KeycloakClient): add new field to KeycloakClient (#123)
-fix: update client role logic (#456)
-docs: improve development guide (#789)
+feat(keycloakclient): add new field to KeycloakClient
+fix: update client role logic
+docs: improve development guide
 ```
 
 **Scope** is optional and describes the section of the codebase affected, e.g. `feat(webhook): ...` or `fix(keycloakapi): ...`.
 
-**Common commit types:**
+**Commit types** (the pull request check rejects any other):
 - `feat:` - New features
 - `fix:` - Bug fixes
 - `docs:` - Documentation changes
@@ -129,7 +129,7 @@ docs: improve development guide (#789)
 **Breaking changes** must be indicated either by appending `!` after the type/scope, or by adding a `BREAKING CHANGE:` footer (or both):
 
 ```
-feat(api)!: remove deprecated endpoint (#789)
+feat(api)!: remove deprecated endpoint
 
 BREAKING CHANGE: the /v1/realms endpoint has been removed; use /v2/realms instead.
 ```

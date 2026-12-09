@@ -29,4 +29,4 @@ Run `make lint-fix` to auto-fix linting errors across the entire project, then f
 
 ## Iteration
 
-If fixing one error introduces new errors, address them in order of severity. Re-run `make lint-fix` after each manual pass. Continue until `make lint-fix` exits cleanly and the `run-tests` skill passes.
+If fixing one error introduces new errors, address them in order of severity. Re-run `make lint-fix` after each manual pass. Continue until `make lint-fix` exits cleanly and, where step 5 calls for it, the `run-tests` skill passes.

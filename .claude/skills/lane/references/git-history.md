@@ -15,8 +15,8 @@ fix(keycloakclient): skip the client update when Keycloak matches the spec
 ```
 
 - Subject `type(scope): summary`. `fix` for a defect task, `feat` for a feature task. `scope` is the
-  lowercase kind. Imperative, no period, at most 80 characters. The PR title is the first subject.
-- Body: 2 to 5 `- ` bullets, no section headers, lines at most 100 characters. First bullet: what went
+  lowercase kind. Imperative, no period, at most 100 characters. The PR title is the first subject.
+- Body: 2 to 5 `- ` bullets, no section headers, lines at most 120 characters. First bullet: what went
   wrong as a user sees it (feature: what was missing). Then the change, the user-visible behaviour change,
   and a limit only when a user must act on it.
 - Words: user-facing terms only: kinds, spec fields, Keycloak objects, observable effects. No function,
@@ -33,7 +33,7 @@ fix(keycloakclient): skip the client update when Keycloak matches the spec
 4. `git -C <tree> add -- <paths>`, then `git -C <tree> commit -s -F <work>/commit-msg.txt -- <paths>`: only
    these paths, relative to `<tree>`.
 
-**Fixup** (step 7, the Fixer): `git -C <tree> commit -s --fixup=<hash> -- <paths>`, no body; `<hash>` is the
+**Fixup** (step 7, the Fixer or the Lead): `git -C <tree> commit -s --fixup=<hash> -- <paths>`, no body; `<hash>` is the
 commit that introduced the lines, one fixup per target commit.
 
 **Squash and reword** (step 7): `lane.sh squash <work> [--reword <hash>=<file> ...]`, in the object store;

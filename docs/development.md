@@ -117,7 +117,7 @@ make lint-fix
 
 # 6. Commit (project requires one commit per PR for clean history)
 git add .
-git commit -m "feat: add new feature (#issue_number)"
+git commit -m "feat: add new feature"
 
 # For subsequent changes, amend the existing commit:
 git add .
@@ -397,7 +397,7 @@ TEST_KEYCLOAK_URL="http://localhost:8086" make test
 
 # 9. Commit and push
 git add .
-git commit -m "feat(KeycloakClient): add new field to KeycloakClient (#issue_number)"
+git commit -m "feat(KeycloakClient): add new field to KeycloakClient"
 git push --force-with-lease
 ```
 
@@ -459,7 +459,7 @@ TEST_KEYCLOAK_URL="http://localhost:8086" make test
 
 # 9. Commit your work
 git add .
-git commit -m "feat(KeycloakSomeResource): add KeycloakSomeResource controller (#issue_number)"
+git commit -m "feat(KeycloakSomeResource): add KeycloakSomeResource controller"
 git push --force-with-lease
 ```
 
@@ -489,7 +489,7 @@ TEST_KEYCLOAK_URL="http://localhost:8086" make test
 
 # 5. Commit changes
 git add .
-git commit -m "fix: update client role logic (#issue_number)"
+git commit -m "fix: update client role logic"
 git push --force-with-lease
 ```
 
