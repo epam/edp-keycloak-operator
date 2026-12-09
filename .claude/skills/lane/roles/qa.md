@@ -20,7 +20,7 @@ installed on pass and on fail; teardown is the Lead's script.
 4. Recovery: the actions from `cause.md`; time to healthy.
 5. Save the evidence and `SUMMARY.txt` to `<work>/evidence/master/`.
 
-Report (under 500 words): evidence table, failing step, surprises, the inventory path.
+Report: evidence table, failing step, surprises, the inventory path.
 
 ## Mode verify
 
@@ -40,7 +40,7 @@ events, PUT/POST/DELETE in the logs) with the row that explains it; a write no r
 For each failing row write the observed value, the expected value, and the log line or status field that
 shows it: the Developer reads this file without your chat.
 
-Report (under 500 words): the table, recovery times, surprises, the failing rows, timings changed and restored.
+Report: the table, recovery times, surprises, the failing rows, timings changed and restored.
 
 ## Mode recheck
 

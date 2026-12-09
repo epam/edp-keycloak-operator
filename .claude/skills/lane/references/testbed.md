@@ -141,7 +141,7 @@ the operator CRDs and the shared Keycloak stay installed between runs. "The user
   still pass `--context` and `--kube-context` explicitly, so a run without the lock cannot hit another cluster.
 - The sandbox with `autoAllowBashIfSandboxed` runs every lane command without a prompt. It confines files,
   not the cluster. The hook `.claude/hooks/lane-allow.py` denies namespace deletes, deletes in protected
-  namespaces, CRD deletes, `git push` and `gh pr create`, and asks before a Make target in `PROMPT_TARGETS`;
+  namespaces, CRD deletes, `git push`, `gh pr create` and `gh issue comment`, and asks before a Make target in `PROMPT_TARGETS`;
   its docstring is the list. `.claude/settings.json` allows every `kubectl` on the pinned context without a
   prompt: the hook denies are the only brake, and isolation between items rests on the rules in this file.
 - Every lane command runs in the sandbox, git writes included: the session's own checkout, a clone or a git

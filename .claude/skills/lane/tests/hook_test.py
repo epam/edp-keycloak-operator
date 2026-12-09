@@ -35,6 +35,8 @@ CASES = [
     ("none", f'git -C {R} commit -s -m "docs: the user pushes the branch"'),
     ("none", f"git -C {R} commit -s -F msg"),
     ("deny", "gh pr create -R epam/x --head fix/abc"),
+    ("deny", "gh issue comment 12 -R epam/x --body-file body.md"),
+    ("none", "gh issue view 12 -R epam/x --json title"),
     ("deny", "kubectl --context kind-krci delete ns abc"),
     ("deny", "kubectl --context kind-krci delete namespace abc"),
     ("deny", "kubectl --context kind-krci -n keycloak delete deploy keycloak"),

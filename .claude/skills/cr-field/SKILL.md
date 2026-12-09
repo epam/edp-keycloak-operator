@@ -48,15 +48,11 @@ Add the new field with a meaningful example value to:
 
 ---
 
-## Step 4 — Identify the client and find the Keycloak representation type
+## Step 4 — Find the Keycloak representation type
 
 Do this before touching handler code: the generated client may not expose the field, and Step 5 maps onto the representation type found here.
 
-### 4a. Confirm the controller uses keycloakapi
-
-All controllers use `pkg/client/keycloakapi/`. Confirm the handler imports this package.
-
-### 4b. Find the Keycloak representation struct
+### 4a. Find the Keycloak representation struct
 
 Check `pkg/client/keycloakapi/contracts.go` for the relevant client interface
 (`GroupsClient`, `ClientsClient`, `RolesClient`, etc.).
@@ -64,7 +60,7 @@ Representation types are type aliases — grep `pkg/client/keycloakapi/generated
 for the struct name (e.g. `GroupRepresentation`, `ClientRepresentation`, `RoleRepresentation`)
 to see which fields are available.
 
-### 4c. Confirm the field exists — then follow this decision tree
+### 4b. Confirm the field exists — then follow this decision tree
 
 - **Field exists in keycloakapi representation** → proceed to Step 5.
 - **Field missing from keycloakapi representation** → stop and report it. The spec `pkg/client/keycloakapi/openapi/openapi.yaml` is downloaded from the Keycloak release pinned by `KEYCLOAK_VERSION` in the Makefile, so the field needs a newer release: bump the version and run `make generate-keycloak-go-client`. That is a separate change; ask the user before going further.

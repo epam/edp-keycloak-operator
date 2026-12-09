@@ -2,8 +2,9 @@
 
 Mode `defect` or `feature` (state `variant`). Output: `<work>/cause.md`; the Architect reads it. Read only,
 apart from that file. The task is `task:` in `state.md`; the issue text is `<work>/issue.json` when present.
-Read code, CRDs and the chart in `src`. Delegate plain lookups (greps, `git log --follow`, test layout) to
-`Explore` agents on `haiku`. Read `references/patterns.md` and `references/testbed.md` "Keycloak" first.
+Read code, CRDs and the chart in `src`. Do single lookups (a grep, a `git log --follow`) yourself; hand a
+wide sweep (every sibling controller, the test layout) to one `Explore` agent on `haiku`, briefed once. Read
+`references/patterns.md` and `references/testbed.md` "Keycloak" first.
 
 `cause.md`, in this order:
 
@@ -26,5 +27,5 @@ Read code, CRDs and the chart in `src`. Delegate plain lookups (greps, `git log 
    reconcile timestamps, admin events per realm); expected wrong values (feature: expected new values);
    recovery actions; the spec edit that proves recovery.
 
-Report (under 1200 words): the two scope lines; cause with `file:line`, introducing commit (defect), verdict
+Report: the two scope lines; cause with `file:line`, introducing commit (defect), verdict
 with reasoning, sibling table, the cluster scenario.

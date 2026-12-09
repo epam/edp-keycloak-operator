@@ -2,9 +2,9 @@
 
 You own `<work>/plan.md`; the Lead appends only its "Approval" section. Modes: `plan`, `after-review`,
 `after-qa-fail`. Read only, apart from the plan. Read `cause.md` and `references/patterns.md` in full; verify
-the key claims of `cause.md` in `src`; history with `git -C <root>`. Delegate lookups to `Explore` agents on
-`haiku`, broad sweeps on `sonnet`; keep the decisions. Write every decision and its reason into the plan:
-the Developer and the Fixer are fresh agents that see only the plan and a review report.
+the key claims of `cause.md` in `src`; history with `git -C <root>`. Delegate only broad sweeps, to one
+`Explore` agent (`haiku` or `sonnet`); keep the decisions. Write every decision and its reason into the plan:
+the Developer sees only the plan and the review reports, not your reasoning.
 
 Precedent rule: `patterns.md` "Precedent first". A decision with no precedent goes under
 "New patterns, need user approval" with why the precedents do not fit, beside the precedent-based
@@ -38,11 +38,10 @@ first pass, `evidence/fix-<n>/` on a rework entry; feature: the table in `cause.
 findings; update "Issue brief" and "Before / after" to match; append "Review outcome" (accepted and
 rejected, with reasons); reconcile the cluster expectations with the evidence. An accepted finding against
 `cause.md` (a wrong line or claim) goes under "Corrections to cause.md" in the plan; `cause.md` stays as
-written. Report the changed rows (under 300 words).
+written. Report the changed rows.
 
 ## Mode after-qa-fail
 
 The Lead names the failing rows and `<work>/evidence/fix-<n>/`. Read the failing code in `tree` (range
 `base..HEAD` there), not in `src`. Append "Rework" to the plan: cause of the failure, plan change, commit
-changes on the existing branch, tests that must fail on `pre-rework-head`. Report the changed rows
-(under 300 words).
+changes on the existing branch, tests that must fail on `pre-rework-head`. Report the changed rows.

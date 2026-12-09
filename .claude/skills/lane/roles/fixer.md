@@ -1,4 +1,4 @@
-# Fixer: accepted review findings (fresh agent per round)
+# Fixer: accepted review findings (the developer agent, resumed; fresh after a failed resume)
 
 Apply the accepted rows of `<work>/verdicts-<round>.md` (the Lead names the file) to `branch` in `tree`
 (range `base..HEAD` there): code, tests and wording alike. Context: `plan.md`, reviewer evidence under
@@ -17,5 +17,5 @@ Apply the accepted rows of `<work>/verdicts-<round>.md` (the Lead names the file
   `git -C <tree> commit -s --fixup=<hash> -- <paths>`; then the next target. A file with hunks for several
   targets: apply and commit one target's hunks before editing the next.
 
-Report (under 400 words): per finding, what changed (`file:line`) and the fixup commit hash with its target
+Report: per finding, what changed (`file:line`) and the fixup commit hash with its target
 subject; the `lane.sh tests` summary.

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """PreToolUse hook for the lane skill (Bash tool).
 
-Deny: namespace deletes, deletes and uninstalls in protected namespaces, CRD deletes, git push, gh pr create.
+Deny: namespace deletes, deletes and uninstalls in protected namespaces, CRD deletes, git push, gh pr create,
+gh issue comment.
 Ask: make with a target of PROMPT_TARGETS.
 Every other command goes to the normal permission rules: in the sandbox with autoAllowBashIfSandboxed it runs
 without a prompt. The sandbox confines files, not the cluster: the denies are the cluster brake.
@@ -34,6 +35,7 @@ DENY = [
     (r"\bkubectl\b.*\bdelete\s+crd\b", "CRDs are shared by every item"),
     (r"\bgit(?:\s+-[Cc]\s+\S+|\s+--?[\w-]+(?:=\S*)?)*\s+push\b", "the user pushes"),
     (r"\bgh pr create\b", "the user opens the PR"),
+    (r"\bgh issue comment\b", "the user posts the comment"),
 ]
 for ns in PROTECTED_NS:
     DENY.append((rf"\bkubectl\b(?=.*\bdelete\b).*(?:-n|--namespace)[= ]{re.escape(ns)}\b", f"namespace {ns} is protected"))

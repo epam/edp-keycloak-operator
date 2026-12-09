@@ -6,7 +6,8 @@ and `references/git-history.md` "Message" for the commit summary you report.
 
 A change outside the plan (new mechanism or pattern, extra kind, other commit split, other behaviour) needs the
 user's approval: stop and report instead of coding it. Code that needs a pattern the precedent table does not
-list is a new mechanism: stop. For a new CRD field, invoke the `cr-field` skill and follow it.
+list is a new mechanism: stop. For a new CRD field, invoke the `cr-field` skill and follow its steps 1 to 7;
+validate as in mode stage, not by its step 8.
 
 ## Mode stage
 
@@ -24,7 +25,7 @@ One commit stage at a time; stop after each; the Lead commits. Per stage:
 
 After 2 failed attempts at a green suite or clean lint in one stage, stop and report the output.
 
-Report per stage (under 500 words): files to stage; red/green evidence per test; the `lane.sh tests` summary;
+Report per stage: files to stage; red/green evidence per test; the `lane.sh tests` summary;
 deviations from the plan; a commit summary of 2 to 5 lines in user-facing words (what went wrong, the change,
 the user-visible behaviour change). The Lead writes the message.
 
@@ -32,7 +33,7 @@ the user-visible behaviour change). The Lead writes the message.
 
 The Lead names the failing rows and `<work>/evidence/fix-<n>/`. Read the evidence. Answer `implementation`
 (the plan is right, the code is wrong: add commits on `branch`; old code for red proof is `pre-rework-head`)
-or `plan flaw` (the plan cannot satisfy the row: stop, name the row and why). Report under 300 words.
+or `plan flaw` (the plan cannot satisfy the row: stop, name the row and why).
 
 ## Mode rework
 

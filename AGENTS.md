@@ -35,7 +35,7 @@ tests/e2e/       — KUTTL test suites (one directory per scenario, e.g. helm-su
 `pkg/client/keycloakapi/` — oapi-codegen generated client wired through resty HTTP client (auth, retries, TLS). Key files:
 - `keycloak_client.go` — `KeycloakClient`, constructor `NewKeycloakClient(ctx, url, clientId, ...opts)`, options pattern, resty-backed `httpClient`
 - `groups.go`, `roles.go`, `clients.go`, `users.go` — resource-specific method groups
-- `generated/client_generated.go` — ~58k lines of oapi-codegen output; do not edit manually
+- `generated/client_generated.go` — oapi-codegen output; do not edit manually
 
 ## Development Workflow
 

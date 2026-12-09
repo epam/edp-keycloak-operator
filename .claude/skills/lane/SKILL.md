@@ -10,8 +10,8 @@ disable-model-invocation: true
 Task: `$ARGUMENTS`
 
 The **Lead** (this session) runs eight steps and talks to the **Approver** (the user). It writes verdict
-tables, `state.md`, the "Approval" section of `plan.md`, and commits. It writes no code: every code, test and
-comment change goes through the Developer or the Fixer. Report each **done** line in a sentence or two.
+tables, `state.md`, the "Approval" section of `plan.md`, and commits. Code and test changes go through the
+Developer or the Fixer; a comment-only fix round is the Lead's. Report each **done** line in a sentence or two.
 
 **Requires:** `/mattpocock-skills:pr`, `/code-review`, the
 `krci-godev:go-dev` agent, the `cr-field` skill, the `krci-triage` plugin with `krci-kubelock` on (`/config`),
@@ -58,13 +58,13 @@ Nothing else.
 | analyst | defect, feature | `general-purpose` | sonnet | fresh | - |
 | architect | plan, after-review, after-qa-fail | `general-purpose` | opus | step 3; resumed in steps 4 and 6 | after-review: `verdicts-design-<k>.md`, the evidence path; after-qa-fail: the failing rows, `evidence/fix-<n>/` |
 | design-reviewer | first, rework | `krci-godev:go-dev` | opus | fresh per round | rework: `evidence/fix-<n>/` |
-| developer | stage, qa-failed, rework | `general-purpose` | sonnet | step 5; resumed per stage, after a QA failure and for a rework | qa-failed: the failing rows, `evidence/fix-<n>/`; a fresh relaunch: the committed stages |
-| fixer | - | `general-purpose` | sonnet | fresh per round | `verdicts-<round>.md` |
+| developer | stage, qa-failed, rework | `general-purpose` | sonnet | step 5; resumed per stage, after a QA failure, for a rework, as fixer | qa-failed: the failing rows, `evidence/fix-<n>/`; a fresh relaunch: the committed stages |
+| fixer | - | `general-purpose` | sonnet | resumed developer | `verdicts-<round>.md` |
 | qa | repro, verify, recheck | `general-purpose` | sonnet | defect: step 3, resumed in 6 and 7. Feature: fresh in 6 | `<n>`, the image tag; recheck: the rows |
 | deep review | - | `/code-review xhigh`, a skill call by the Lead | session | per call | `lead.md` "Deep review call" |
 | polish-reviewer | - | `general-purpose` | sonnet | fresh | - |
 
-Resume = `SendMessage` to the same agent (load it with `ToolSearch select:SendMessage,TaskStop`). A failed
+Resume = `SendMessage` to the same agent (load with `ToolSearch select:SendMessage,TaskStop`). A failed
 resume: a fresh agent of the same role. At every launch: `lane.sh state agent <work> <role>=<id>`. When the
 task notification arrives: `lane.sh state ledger <work> <step> <role> <model> <duration_ms> <tool_uses> <tokens> <agent-id>`,
 figures as notified; a resume is its own row; no placeholder rows. A skill call: model `n/a`, no agent id,
@@ -171,7 +171,7 @@ needed; open findings reported; final hashes stated.
 ### 8. Release
 
 Tracker: the task status and one entry per gap the reviews surfaced (GitHub: drafts in `github-drafts.md`;
-the `gh` command takes a here-doc on `--body-file -`). PR body: `/mattpocock-skills:pr`, filled as
+each body in a file, passed as `--body-file <path>`). PR body: `/mattpocock-skills:pr`, filled as
 `lead.md` "PR body" says. Base refresh: `lead.md`. Link `[pr-body.md](<work>/pr-body.md)` for review, then hand
 over both commands, `<owner/repo>` from `git -C <root> remote get-url origin`:
 

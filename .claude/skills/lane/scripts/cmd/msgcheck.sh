@@ -4,15 +4,16 @@
 msgcheck_help() {
   cat <<EOF
 lane.sh msgcheck <file>
-  Subject: type(scope): summary or type: summary, type one of $MSG_TYPES, no period, at most 80 characters.
+  Subject: type(scope): summary or type: summary, type one of $MSG_TYPES, no period, at most 100 characters.
   Line 2 empty. Body: 2 to 5 "- " bullets; a line starting with two spaces continues a bullet; lines at most
-  100 characters. Footer lines allowed: BREAKING CHANGE: (its value continues up to an empty line),
+  120 characters. Footer lines allowed: BREAKING CHANGE: (its value continues up to an empty line),
   Signed-off-by:. No Co-authored-by trailer.
   Prints MSG=OK, or FAIL:msg with one line per broken rule.
 EOF
 }
 
-MSG_TYPES="feat fix docs style refactor test chore"
+# The same list: .github/workflows/pr.yaml "Check Commit Format", .chglog/config.yml, CONTRIBUTING.md.
+MSG_TYPES="feat fix docs style refactor perf test chore build ci revert"
 
 cmd_msgcheck() {
   case "${1:-}" in -h|--help) msgcheck_help; return 0;; esac
@@ -26,10 +27,10 @@ cmd_msgcheck() {
       subject=$line
       [[ $subject =~ ^($types)(\([a-z0-9-]+\))?!?:\ [^\ ] ]] || errs="$errs"$'\n'"subject: not 'type(scope): summary' with type in: $MSG_TYPES"
       [[ $subject != *. ]] || errs="$errs"$'\n'"subject: ends with a period"
-      [ ${#subject} -le 80 ] || errs="$errs"$'\n'"subject: ${#subject} characters (> 80)"
+      [ ${#subject} -le 100 ] || errs="$errs"$'\n'"subject: ${#subject} characters (> 100)"
       continue
     fi
-    [ ${#line} -le 100 ] || errs="$errs"$'\n'"line $n: ${#line} characters (> 100)"
+    [ ${#line} -le 120 ] || errs="$errs"$'\n'"line $n: ${#line} characters (> 120)"
     if [ $n = 2 ]; then [ -z "$line" ] || errs="$errs"$'\n'"line 2: not empty"; continue; fi
     # A BREAKING CHANGE value continues up to the next empty line.
     if [ "$breaking" = 1 ] && [ -n "$line" ]; then continue; fi
