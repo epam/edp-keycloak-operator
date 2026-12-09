@@ -40,6 +40,7 @@ def main():
     reads = collections.Counter()
     bash = []          # (command, is_error, result head)
     pending = {}       # tool_use_id -> (name, input)
+    seen = set()       # message ids whose usage is counted
     agents = []
     gaps = []
     turns = 0
@@ -58,10 +59,15 @@ def main():
         if not isinstance(content, list):
             continue
         if m.get("type") == "assistant":
-            turns += 1
-            for k, v in (msg.get("usage") or {}).items():
-                if isinstance(v, int):
-                    usage[k] += v
+            # One API response spans several transcript lines that repeat its usage: count each id once.
+            mid = msg.get("id")
+            if mid is None or mid not in seen:
+                if mid is not None:
+                    seen.add(mid)
+                turns += 1
+                for k, v in (msg.get("usage") or {}).items():
+                    if isinstance(v, int):
+                        usage[k] += v
             for c in content:
                 if not isinstance(c, dict):
                     continue
@@ -94,8 +100,8 @@ def main():
     ts.sort()
     dur = (parse(ts[-1]) - parse(ts[0])).total_seconds() if len(ts) > 1 else 0
     print(f"duration {dur / 60:.1f} min, assistant turns {turns}, tools {dict(tools)}")
-    print(f"tokens: output {usage['output_tokens']}, cache read {usage['cache_read_input_tokens']}, "
-          f"cache write {usage['cache_creation_input_tokens']}")
+    print(f"tokens: input {usage['input_tokens']}, cache write {usage['cache_creation_input_tokens']}, "
+          f"cache read {usage['cache_read_input_tokens']}, output {usage['output_tokens']}")
     root = a.root.rstrip("/")
     skill = [(p, n) for p, n in reads.items() if "/.claude/skills/lane" in p]
     other = [(p, n) for p, n in reads.items() if "/.claude/skills/lane" not in p]

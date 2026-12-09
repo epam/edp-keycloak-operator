@@ -7,6 +7,8 @@ Ask: make with a target of PROMPT_TARGETS.
 Every other command goes to the normal permission rules: in the sandbox with autoAllowBashIfSandboxed it runs
 without a prompt. The sandbox confines files, not the cluster: the denies are the cluster brake.
 Values: .claude/skills/lane/scripts/lib/env.sh. Without it every kubectl delete and helm uninstall is denied.
+Scope: the Bash command text only. Commands inside a script file the command runs are not matched; deletes in
+another item's namespace are allowed.
 """
 import json
 import re

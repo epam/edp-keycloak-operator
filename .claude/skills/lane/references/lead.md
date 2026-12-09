@@ -93,6 +93,10 @@ The second QA failure stops the flow, whichever route: report, Cleanup.
 precedent in the repo is a finding`. Never `--fix` or `--comment`. Name the range, never `HEAD`. If the
 skill rejects the range, pass `<branch>`; if the call fails, tell the Approver.
 
+Level `xhigh` is measured (2026-12-09, Claude Sonnet 5.5 reviewer, 5 frozen first-round ranges, 2 runs per
+level): accepted-finding recall 48% at `xhigh`, 17% at `high`; $1.78 and $0.37 per call. Re-measure on a
+reviewer model change.
+
 Re-review, after a fix round that changed production code: `/code-review xhigh <pre-fix-head>..<branch>`
 plus `fixed in this range: <list>; rejected, do not re-report: <list>; report critical defects only (broken
 reconcile, data loss beyond stated limits, tests green on broken code)`.

@@ -30,7 +30,7 @@ for p in 'LOCALBIN=<root>/bin' 'never a bare' 'Never a bare' '--reset-then-reuse
 done
 
 for f in "$S"/lane.sh "$S"/lane-image.sh "$S"/lib/*.sh "$S"/cmd/*.sh; do bash -n "$f" && ok "syntax $(basename "$f")" || bad "syntax $(basename "$f")"; done
-for c in intake status state lock gate tests tools build install kc teardown rebase squash kc-src msgcheck; do
+for c in intake status state lock gate tests tools build install kc teardown rebase squash kc-src msgcheck cost; do
   bash "$S/lane.sh" "$c" --help >/dev/null 2>&1 && ok "--help $c" || bad "--help $c"
 done
 [ "$(grep -v -e '^#' -e '^$' "$ROOT/Dockerfile")" = "$(bash "$S/lane-image.sh" recipe)" ] \
@@ -40,7 +40,9 @@ if [ -n "$SC" ]; then
   "$SC" -x -s bash -S warning -e SC2034,SC1090,SC1091 "$S"/lane.sh "$S"/lane-image.sh "$S"/lib/*.sh "$S"/cmd/*.sh "$SKILL/tests/check.sh" && ok shellcheck || bad shellcheck
 else ok "shellcheck not installed (skipped)"; fi
 python3 -I -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$ROOT/.claude/hooks/lane-allow.py" && ok "hook parses" || bad "hook parses"
-python3 -I -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$SKILL/tests/trace.py" && ok "trace.py parses" || bad "trace.py parses"
+for p in "$SKILL/tests/trace.py" "$S/lib/cost.py"; do
+  python3 -I -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$p" && ok "$(basename "$p") parses" || bad "$(basename "$p") parses"
+done
 python3 -I "$SKILL/tests/hook_test.py" "$ROOT" >/dev/null && ok "hook tests" || bad "hook tests: python3 -I $SKILL/tests/hook_test.py $ROOT"
 
 # Every env.sh constant the hook reads is present.
