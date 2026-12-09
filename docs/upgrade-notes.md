@@ -242,6 +242,19 @@ kubectl get keycloakrealmusers -A -o json | jq -r '.items[] | select(.spec.requi
 
 The query also lists users that had no actions to lose. Check the required actions of each listed user in Keycloak, mainly users that had a temporary password.
 
+**`KeycloakRealm` and `ClusterKeycloakRealm` with a flow binding** ([#503](https://github.com/epam/edp-keycloak-operator/issues/503))
+
+1.37.0 binds a changed flow only when a top-level flow of that alias exists in the realm. An alias of a sub-flow or of `saml ecp` fails the reconcile with a `top-level authentication flows ... not found` message, and no flow binding of that realm changes until the spec is fixed. An unchanged binding is not checked: a binding that names a sub-flow stays while Keycloak keeps it; once it is changed in Keycloak, the operator cannot restore it and fails every reconcile until the spec names a top-level flow.
+
+`KeycloakRealm.spec.browserFlow: ""` no longer fails the reconcile: it leaves the binding unchanged.
+
+```sh
+kubectl get keycloakrealms -A -o json | jq -r '.items[] | select(.spec.browserFlow != null) | "\(.metadata.namespace)/\(.metadata.name) \(.spec.browserFlow)"'
+kubectl get clusterkeycloakrealms -o json | jq -r '.items[] | select((.spec.authenticationFlows.browserFlow // "") != "") | "\(.metadata.name) \(.spec.authenticationFlows.browserFlow)"'
+```
+
+Check that each listed alias names a top-level flow: admin console, Authentication.
+
 ## From 1.35.x to 1.36.x
 
 Keycloak 26.4 to 26.8 (1.35: 26.4 to 26.7). Requires Kubernetes 1.32+ or OpenShift 4.19+; `helm upgrade` fails on older clusters.

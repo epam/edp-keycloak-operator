@@ -155,7 +155,7 @@ func Example_authFlowCopyAndModify() {
 	}
 
 	// Set the custom flow as the realm's browser flow.
-	_, err = kc.Realms.SetRealmBrowserFlow(ctx, realm, "my-custom-browser")
+	_, err = kc.Realms.SetRealmBrowserFlow(ctx, realm, "my-custom-browser") //nolint:staticcheck // deprecated method shown as an API example
 	if err != nil {
 		log.Fatal(err)
 	}

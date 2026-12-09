@@ -8,6 +8,7 @@ import (
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1alpha1"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
+	"github.com/epam/edp-keycloak-operator/pkg/realmbuilder"
 )
 
 type AuthFlow struct {
@@ -21,13 +22,10 @@ func (a AuthFlow) ServeRequest(ctx context.Context, realm *keycloakApi.ClusterKe
 	log := ctrl.LoggerFrom(ctx)
 	log.Info("Start configuring authentication flow")
 
-	if realm.Spec.AuthenticationFlow == nil || realm.Spec.AuthenticationFlow.BrowserFlow == "" {
-		log.Info("Authentication flow is not provided, skip configuring")
-		return nil
-	}
+	bindings := realmbuilder.BuildFlowBindingsFromV1Alpha1(realm)
 
-	if _, err := kClient.Realms.SetRealmBrowserFlow(ctx, realm.Spec.RealmName, realm.Spec.AuthenticationFlow.BrowserFlow); err != nil {
-		return fmt.Errorf("setting realm browser flow: %w", err)
+	if err := realmbuilder.ApplyRealmFlowBindings(ctx, realm.Spec.RealmName, bindings, kClient.Realms); err != nil {
+		return fmt.Errorf("setting realm authentication flows: %w", err)
 	}
 
 	log.Info("Authentication flow has been configured")

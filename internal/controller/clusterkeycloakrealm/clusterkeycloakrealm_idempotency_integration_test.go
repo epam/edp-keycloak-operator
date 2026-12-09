@@ -132,6 +132,38 @@ var _ = Describe("ClusterKeycloakRealm idempotent reconcile", Ordered, func() {
 		}, longWait, interval).Should(Succeed())
 	})
 
+	It("Should bind a flow, leave a bound realm alone and repair a binding changed by hand", func() {
+		const flowAlias = "idem-reset"
+
+		_, err := keycloakApiClient.AuthFlows.CopyAuthFlow(ctx, realmName, "reset credentials", flowAlias)
+		Expect(err).ShouldNot(HaveOccurred())
+
+		updateSpec(func(cr *keycloakAlpha.ClusterKeycloakRealm) {
+			cr.Spec.AuthenticationFlow = &keycloakAlpha.AuthenticationFlow{ResetCredentialsFlow: flowAlias}
+		})
+		waitReady()
+
+		Eventually(func(g Gomega) {
+			g.Expect(kcRealm().ResetCredentialsFlow).To(Equal(ptr.To(flowAlias)))
+		}, longWait, interval).Should(Succeed())
+
+		Expect(recorder.WritesDuring(ctx, settle, nudge)).To(BeEmpty(),
+			"a bound flow must not be written again")
+
+		Expect(recorder.WritesDuring(ctx, 0, func() {
+			rep := kcRealm()
+			rep.ResetCredentialsFlow = ptr.To("reset credentials")
+			_, err := keycloakApiClient.Realms.UpdateRealm(ctx, realmName, *rep)
+			Expect(err).ShouldNot(HaveOccurred())
+
+			nudge()
+
+			Eventually(func(g Gomega) {
+				g.Expect(kcRealm().ResetCredentialsFlow).To(Equal(ptr.To(flowAlias)))
+			}, longWait, interval).Should(Succeed())
+		})).ShouldNot(BeEmpty(), "admin event log recorded nothing for a known write")
+	})
+
 	It("Should not write to Keycloak after the edit settles", func() {
 		Expect(recorder.WritesDuring(ctx, settle, nudge)).To(BeEmpty())
 	})

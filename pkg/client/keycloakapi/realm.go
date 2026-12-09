@@ -135,6 +135,10 @@ func (c *realmClient) DeleteRealm(ctx context.Context, realm string) (*Response,
 	return response, nil
 }
 
+// SetRealmBrowserFlow sets the browser authentication flow for a realm.
+//
+// Deprecated: binds without checking that the alias names a top-level flow; use
+// realmbuilder.ApplyRealmFlowBindings.
 func (c *realmClient) SetRealmBrowserFlow(ctx context.Context, realm string, flowAlias string) (*Response, error) {
 	current, resp, err := c.GetRealm(ctx, realm)
 	if err != nil {
