@@ -250,6 +250,8 @@ The query also lists users that had no actions to lose. Check the required actio
 
 Deleting a top-level `KeycloakAuthFlow` that a realm binds as other than the browser flow now fails with a message naming the binding, before any change in Keycloak. Bind another flow in the realm first; the next retry deletes the flow. A flow used by a client override or an identity provider still gets Keycloak's HTTP 500 without a reason.
 
+On `KeycloakRealm`, the flow bindings run after the user profile and email, as on `ClusterKeycloakRealm`. A missing flow no longer holds up the user profile and email; a failing user profile or email configuration holds up the flow bindings. While a bound flow is missing after a spec edit, each failed retry writes the SMTP settings again: one realm `UPDATE` admin event per retry.
+
 ```sh
 kubectl get keycloakrealms -A -o json | jq -r '.items[] | select(.spec.browserFlow != null) | "\(.metadata.namespace)/\(.metadata.name) \(.spec.browserFlow)"'
 kubectl get clusterkeycloakrealms -o json | jq -r '.items[] | select((.spec.authenticationFlows.browserFlow // "") != "") | "\(.metadata.name) \(.spec.authenticationFlows.browserFlow)"'

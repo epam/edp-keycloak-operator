@@ -27,6 +27,7 @@ var (
 	realmBruteForce = testutils.RealmName("test-realm-brute-force")
 
 	realmFlowBindings = testutils.RealmName("test-realm-flow-bindings")
+	realmFlowHoldUp   = testutils.RealmName("test-realm-flow-hold-up")
 )
 
 var _ = Describe("KeycloakRealm controller", Ordered, func() {
@@ -648,6 +649,51 @@ var _ = Describe("KeycloakRealm controller", Ordered, func() {
 			return k8sErrors.IsNotFound(err)
 		}, timeout, interval).Should(BeTrue(), "KeycloakRealm with BruteForceDetection should be deleted")
 	})
+
+	It("Should apply the user profile while a bound flow is missing", func() {
+		const crName = "test-keycloak-realm-flow-hold-up"
+
+		key := types.NamespacedName{Name: crName, Namespace: ns}
+
+		cr := &keycloakApi.KeycloakRealm{
+			ObjectMeta: metav1.ObjectMeta{Name: crName, Namespace: ns},
+			Spec: keycloakApi.KeycloakRealmSpec{
+				RealmName:   realmFlowHoldUp,
+				KeycloakRef: common.KeycloakRef{Name: keycloakCR, Kind: keycloakApi.KeycloakKind},
+				BrowserFlow: ptr.To("flow-hold-up-missing"),
+				UserProfileConfig: &common.UserProfileConfig{
+					Attributes: []common.UserProfileAttribute{{Name: "hold-up-attr"}},
+				},
+			},
+		}
+		Expect(k8sClient.Create(ctx, cr)).Should(Succeed())
+		DeferCleanup(func() {
+			Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, cr))).Should(Succeed())
+			Eventually(func() bool {
+				return k8sErrors.IsNotFound(k8sClient.Get(ctx, key, &keycloakApi.KeycloakRealm{}))
+			}, timeout, interval).Should(BeTrue(), "KeycloakRealm should be deleted")
+		})
+
+		Eventually(func(g Gomega) {
+			got := &keycloakApi.KeycloakRealm{}
+			g.Expect(k8sClient.Get(ctx, key, got)).Should(Succeed())
+			g.Expect(got.Status.Available).Should(BeFalse())
+			g.Expect(got.Status.Value).Should(ContainSubstring("KeycloakAuthFlow with topLevel true"))
+
+			userProfile, _, err := keycloakApiClient.Users.GetUsersProfile(ctx, realmFlowHoldUp)
+			g.Expect(err).ShouldNot(HaveOccurred())
+			g.Expect(userProfile).ShouldNot(BeNil())
+			g.Expect(userProfile.Attributes).ShouldNot(BeNil())
+
+			attrNames := make([]string, 0, len(*userProfile.Attributes))
+			for _, a := range *userProfile.Attributes {
+				attrNames = append(attrNames, *a.Name)
+			}
+
+			g.Expect(attrNames).Should(ContainElement("hold-up-attr"))
+		}, testutils.LongWait, interval).Should(Succeed())
+	})
+
 	It("Should bind the realm's authentication flows once they exist", func() {
 		const crName = "test-keycloak-realm-flow-bindings"
 
