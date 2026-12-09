@@ -261,7 +261,85 @@ AuthenticationFlow is the configuration for authentication flows in the realm.
         <td><b>browserFlow</b></td>
         <td>string</td>
         <td>
-          BrowserFlow specifies the authentication flow to use for the realm's browser clients.<br/>
+          BrowserFlow is the alias of the top-level flow bound as the realm's browser flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `browser` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>clientAuthenticationFlow</b></td>
+        <td>string</td>
+        <td>
+          ClientAuthenticationFlow is the alias of the top-level flow bound as the realm's client authentication flow.
+The flow must have providerId client-flow, like the built-in `clients` flow; neither Keycloak nor the
+operator checks the type when binding.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `clients` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>directGrantFlow</b></td>
+        <td>string</td>
+        <td>
+          DirectGrantFlow is the alias of the top-level flow bound as the realm's direct grant flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `direct grant` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>dockerAuthenticationFlow</b></td>
+        <td>string</td>
+        <td>
+          DockerAuthenticationFlow is the alias of the top-level flow bound as the realm's Docker authentication flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `docker auth` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>firstBrokerLoginFlow</b></td>
+        <td>string</td>
+        <td>
+          FirstBrokerLoginFlow is the alias of the top-level flow bound as the realm's first broker login flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `first broker login` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>registrationFlow</b></td>
+        <td>string</td>
+        <td>
+          RegistrationFlow is the alias of the top-level flow bound as the realm's registration flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `registration` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>resetCredentialsFlow</b></td>
+        <td>string</td>
+        <td>
+          ResetCredentialsFlow is the alias of the top-level flow bound as the realm's reset credentials flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `reset credentials` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
         </td>
         <td>false</td>
       </tr></tbody>
@@ -6725,7 +6803,11 @@ The master realm is never deleted from Keycloak; removing its custom resource on
         <td><b>browserFlow</b></td>
         <td>string</td>
         <td>
-          BrowserFlow specifies the authentication flow to use for the realm's browser clients.<br/>
+          BrowserFlow is the alias of the top-level flow bound as the realm's browser flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `browser` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -6748,6 +6830,32 @@ Lockout permanently after temporary lockout - BruteForceProtected is true, Perma
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>clientAuthenticationFlow</b></td>
+        <td>string</td>
+        <td>
+          ClientAuthenticationFlow is the alias of the top-level flow bound as the realm's client authentication flow.
+The flow must have providerId client-flow, like the built-in `clients` flow; neither Keycloak nor the
+operator checks the type when binding.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `clients` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>directGrantFlow</b></td>
+        <td>string</td>
+        <td>
+          DirectGrantFlow is the alias of the top-level flow bound as the realm's direct grant flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `direct grant` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>displayHtmlName</b></td>
         <td>string</td>
         <td>
@@ -6761,6 +6869,30 @@ Set to an empty string to clear the value in Keycloak.<br/>
         <td>
           DisplayName is the display name of the realm.
 Set to an empty string to clear the value in Keycloak.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>dockerAuthenticationFlow</b></td>
+        <td>string</td>
+        <td>
+          DockerAuthenticationFlow is the alias of the top-level flow bound as the realm's Docker authentication flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `docker auth` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>firstBrokerLoginFlow</b></td>
+        <td>string</td>
+        <td>
+          FirstBrokerLoginFlow is the alias of the top-level flow bound as the realm's first broker login flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `first broker login` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -6812,6 +6944,30 @@ identity provider groupings, and domain-based user routing.<br/>
         <td>object</td>
         <td>
           RealmEventConfig is the configuration for events in the realm.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>registrationFlow</b></td>
+        <td>string</td>
+        <td>
+          RegistrationFlow is the alias of the top-level flow bound as the realm's registration flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `registration` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>resetCredentialsFlow</b></td>
+        <td>string</td>
+        <td>
+          ResetCredentialsFlow is the alias of the top-level flow bound as the realm's reset credentials flow.
+Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+set the alias `reset credentials` to rebind it.
+The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+While any changed binding names a missing flow, no flow binding of the realm changes.
+A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.<br/>
         </td>
         <td>false</td>
       </tr><tr>

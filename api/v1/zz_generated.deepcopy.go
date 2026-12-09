@@ -1491,6 +1491,36 @@ func (in *KeycloakRealmSpec) DeepCopyInto(out *KeycloakRealmSpec) {
 		*out = new(string)
 		**out = **in
 	}
+	if in.RegistrationFlow != nil {
+		in, out := &in.RegistrationFlow, &out.RegistrationFlow
+		*out = new(string)
+		**out = **in
+	}
+	if in.DirectGrantFlow != nil {
+		in, out := &in.DirectGrantFlow, &out.DirectGrantFlow
+		*out = new(string)
+		**out = **in
+	}
+	if in.ResetCredentialsFlow != nil {
+		in, out := &in.ResetCredentialsFlow, &out.ResetCredentialsFlow
+		*out = new(string)
+		**out = **in
+	}
+	if in.ClientAuthenticationFlow != nil {
+		in, out := &in.ClientAuthenticationFlow, &out.ClientAuthenticationFlow
+		*out = new(string)
+		**out = **in
+	}
+	if in.DockerAuthenticationFlow != nil {
+		in, out := &in.DockerAuthenticationFlow, &out.DockerAuthenticationFlow
+		*out = new(string)
+		**out = **in
+	}
+	if in.FirstBrokerLoginFlow != nil {
+		in, out := &in.FirstBrokerLoginFlow, &out.FirstBrokerLoginFlow
+		*out = new(string)
+		**out = **in
+	}
 	if in.Themes != nil {
 		in, out := &in.Themes, &out.Themes
 		*out = new(RealmThemes)

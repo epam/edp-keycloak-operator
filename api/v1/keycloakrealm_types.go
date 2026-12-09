@@ -28,10 +28,76 @@ type KeycloakRealmSpec struct {
 	// +optional
 	Users []User `json:"users,omitempty"`
 
-	// BrowserFlow specifies the authentication flow to use for the realm's browser clients.
+	// BrowserFlow is the alias of the top-level flow bound as the realm's browser flow.
+	// Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+	// set the alias `browser` to rebind it.
+	// The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+	// While any changed binding names a missing flow, no flow binding of the realm changes.
 	// +nullable
 	// +optional
 	BrowserFlow *string `json:"browserFlow,omitempty"`
+
+	// RegistrationFlow is the alias of the top-level flow bound as the realm's registration flow.
+	// Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+	// set the alias `registration` to rebind it.
+	// The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+	// While any changed binding names a missing flow, no flow binding of the realm changes.
+	// A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.
+	// +nullable
+	// +optional
+	RegistrationFlow *string `json:"registrationFlow,omitempty"`
+
+	// DirectGrantFlow is the alias of the top-level flow bound as the realm's direct grant flow.
+	// Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+	// set the alias `direct grant` to rebind it.
+	// The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+	// While any changed binding names a missing flow, no flow binding of the realm changes.
+	// A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.
+	// +nullable
+	// +optional
+	DirectGrantFlow *string `json:"directGrantFlow,omitempty"`
+
+	// ResetCredentialsFlow is the alias of the top-level flow bound as the realm's reset credentials flow.
+	// Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+	// set the alias `reset credentials` to rebind it.
+	// The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+	// While any changed binding names a missing flow, no flow binding of the realm changes.
+	// A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.
+	// +nullable
+	// +optional
+	ResetCredentialsFlow *string `json:"resetCredentialsFlow,omitempty"`
+
+	// ClientAuthenticationFlow is the alias of the top-level flow bound as the realm's client authentication flow.
+	// The flow must have providerId client-flow, like the built-in `clients` flow; neither Keycloak nor the
+	// operator checks the type when binding.
+	// Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+	// set the alias `clients` to rebind it.
+	// The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+	// While any changed binding names a missing flow, no flow binding of the realm changes.
+	// A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.
+	// +nullable
+	// +optional
+	ClientAuthenticationFlow *string `json:"clientAuthenticationFlow,omitempty"`
+
+	// DockerAuthenticationFlow is the alias of the top-level flow bound as the realm's Docker authentication flow.
+	// Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+	// set the alias `docker auth` to rebind it.
+	// The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+	// While any changed binding names a missing flow, no flow binding of the realm changes.
+	// A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.
+	// +nullable
+	// +optional
+	DockerAuthenticationFlow *string `json:"dockerAuthenticationFlow,omitempty"`
+
+	// FirstBrokerLoginFlow is the alias of the top-level flow bound as the realm's first broker login flow.
+	// Unset or empty leaves the binding unchanged. Removing the field does not restore the built-in flow;
+	// set the alias `first broker login` to rebind it.
+	// The flow must exist as a top-level flow: a KeycloakAuthFlow with topLevel true, or a built-in flow.
+	// While any changed binding names a missing flow, no flow binding of the realm changes.
+	// A top-level KeycloakAuthFlow bound here cannot be deleted until another flow is bound.
+	// +nullable
+	// +optional
+	FirstBrokerLoginFlow *string `json:"firstBrokerLoginFlow,omitempty"`
 
 	// Themes is a map of themes to apply to the realm.
 	// +nullable
