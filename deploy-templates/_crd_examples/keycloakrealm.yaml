@@ -7,6 +7,13 @@ spec:
   keycloakRef:
     name: keycloak-sample
     kind: Keycloak
+  # Aliases of top-level flows; the built-in aliases rebind the Keycloak defaults.
+  registrationFlow: registration
+  directGrantFlow: direct grant
+  resetCredentialsFlow: reset credentials
+  clientAuthenticationFlow: clients
+  dockerAuthenticationFlow: docker auth
+  firstBrokerLoginFlow: first broker login
   localization:
     internationalizationEnabled: true
     supportedLocales:
