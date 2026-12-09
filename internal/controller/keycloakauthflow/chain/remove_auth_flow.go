@@ -3,13 +3,16 @@ package chain
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
+	"github.com/epam/edp-keycloak-operator/internal/controller/helper"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
 	"github.com/epam/edp-keycloak-operator/pkg/objectmeta"
+	"github.com/epam/edp-keycloak-operator/pkg/realmbuilder"
 )
 
 // RemoveAuthFlow handles deletion of a KeycloakAuthFlow from Keycloak.
@@ -107,7 +110,8 @@ func (h *RemoveAuthFlow) deleteChildFlow(ctx context.Context, flow *keycloakApi.
 	return nil
 }
 
-// deleteTopLevelFlow unsets the realm browser flow if needed, then deletes the flow.
+// deleteTopLevelFlow refuses to delete a flow that a non-browser realm binding names, unsets the realm
+// browser flow if needed, then deletes the flow.
 func (h *RemoveAuthFlow) deleteTopLevelFlow(ctx context.Context, flow *keycloakApi.KeycloakAuthFlow, realmName string) error {
 	log := ctrl.LoggerFrom(ctx)
 
@@ -118,7 +122,20 @@ func (h *RemoveAuthFlow) deleteTopLevelFlow(ctx context.Context, flow *keycloakA
 		return nil
 	}
 
-	if err := h.unsetBrowserFlow(ctx, realmName, flow.Spec.Alias); err != nil {
+	realm, _, err := h.kClient.Realms.GetRealm(ctx, realmName)
+	if err != nil {
+		return fmt.Errorf("failed to get realm: %w", err)
+	}
+
+	if realm == nil {
+		return fmt.Errorf("failed to get realm: %w", keycloakapi.ErrNilRealmRepresentation)
+	}
+
+	if err := checkNotBoundByRealm(flow, realmName, realm); err != nil {
+		return err
+	}
+
+	if err := h.unsetBrowserFlow(ctx, realmName, realm, flow.Spec.Alias); err != nil {
 		return fmt.Errorf("failed to unset browser flow: %w", err)
 	}
 
@@ -137,18 +154,34 @@ func (h *RemoveAuthFlow) deleteTopLevelFlow(ctx context.Context, flow *keycloakA
 	return nil
 }
 
+// checkNotBoundByRealm fails when a realm binding other than the browser flow names the flow.
+// Keycloak refuses to delete a flow in use with an HTTP 500 that names no reason.
+func checkNotBoundByRealm(flow *keycloakApi.KeycloakAuthFlow, realmName string, realm *keycloakapi.RealmRepresentation) error {
+	var bound []string
+
+	for _, field := range realmbuilder.FlowBindingFieldsBoundTo(realm, flow.Spec.Alias) {
+		if field != realmbuilder.BrowserFlowField {
+			bound = append(bound, field)
+		}
+	}
+
+	if len(bound) == 0 {
+		return nil
+	}
+
+	return fmt.Errorf("cannot delete flow %q: realm %q binds it as %s; bind another flow in %s %q",
+		flow.Spec.Alias, realmName, strings.Join(bound, ", "),
+		helper.RealmRefKind(flow.Spec.RealmRef), flow.Spec.RealmRef.Name)
+}
+
 // unsetBrowserFlow replaces the realm browser flow with another flow if it currently
 // points to the flow being deleted. Ports legacy unsetBrowserFlow from the gocloak adapter.
-func (h *RemoveAuthFlow) unsetBrowserFlow(ctx context.Context, realmName, flowAlias string) error {
-	realm, _, err := h.kClient.Realms.GetRealm(ctx, realmName)
-	if err != nil {
-		return fmt.Errorf("failed to get realm: %w", err)
-	}
-
-	if realm == nil {
-		return fmt.Errorf("failed to get realm: %w", keycloakapi.ErrNilRealmRepresentation)
-	}
-
+func (h *RemoveAuthFlow) unsetBrowserFlow(
+	ctx context.Context,
+	realmName string,
+	realm *keycloakapi.RealmRepresentation,
+	flowAlias string,
+) error {
 	if realm.BrowserFlow == nil || *realm.BrowserFlow != flowAlias {
 		return nil
 	}
