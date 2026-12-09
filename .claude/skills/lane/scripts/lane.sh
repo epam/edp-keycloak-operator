@@ -17,7 +17,7 @@ CMD=${1:-help}
 [ $# -eq 0 ] || shift
 
 case "$CMD" in
-  intake|status|state|lock|gate|tests|tools|build|install|kc|teardown|rebase|squash|msgcheck)
+  intake|status|state|lock|gate|tests|tools|build|install|kc|teardown|rebase|squash|msgcheck|cost)
     . "$HERE/cmd/$CMD.sh"
     "cmd_$CMD" "$@"
     ;;
@@ -45,6 +45,7 @@ lane.sh [--dry-run] <command> [args]      checkout: $ROOT_DIR
                                    --source prints the work dir
   msgcheck <file>                  commit message against references/git-history.md "Message"; prints MSG=OK
   state <op> <work> ...            set | step | agent | ledger | totals | scope
+  cost <work>                      ledger totals, then tokens by billing class and USD per agent and the Lead
   lock release <slug> | show       live scope:crd items (information only; state scope maintains it)
   gate <work> 3                    step 3 is complete: cause, evidence, inventory, plan sections
   tests <work> [pkg ...]           Keycloak fixture, full suite or packages, generated docs against the tree

@@ -68,7 +68,7 @@ Resume = `SendMessage` to the same agent (load with `ToolSearch select:SendMessa
 resume: a fresh agent of the same role. At every launch: `lane.sh state agent <work> <role>=<id>`. When the
 task notification arrives: `lane.sh state ledger <work> <step> <role> <model> <duration_ms> <tool_uses> <tokens> <agent-id>`,
 figures as notified; a resume is its own row; no placeholder rows. A skill call: model `n/a`, no agent id,
-its notified figures, else wall-clock ms and `-`. Step 8 reports `lane.sh state totals <work>`.
+its notified figures, else wall-clock ms and `-`. Step 8 reports `lane.sh cost <work>`.
 
 ## Invariants
 
@@ -182,5 +182,5 @@ over both commands, `<owner/repo>` from `git -C <root> remote get-url origin`:
 
 After the PR URL, and later the merge: `lead.md` "Base refresh and merge".
 
-**Done:** tracker current; `pr-body.md` written and linked; both commands handed over; cleanup answer applied; ledger
-totals reported.
+**Done:** tracker current; `pr-body.md` written and linked; both commands handed over; cleanup answer applied; cost
+reported.

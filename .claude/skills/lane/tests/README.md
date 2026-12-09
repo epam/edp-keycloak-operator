@@ -11,10 +11,39 @@ python3 -I <root>/.claude/skills/lane/tests/trace.py <transcript.jsonl> --root <
 stated-once phrases, script syntax and `--help`, shellcheck when installed, the hook parses, the hook
 decisions of `hook_test.py` (deny, ask and fall-through per sample command, fail-closed without `env.sh`).
 
-`trace.py`: one sub-agent transcript: duration, turns, tokens, tool counts, skill files read with repeat
-counts, other files read, failed or denied Bash commands, text lines that signal a gap in the skill.
+`trace.py`: one sub-agent transcript: duration, API responses, tokens by billing class (each response once),
+tool counts, skill files read with repeat counts, other files read, failed or denied Bash commands, text lines
+that signal a gap in the skill. Cost of a whole item, the Lead included: `lane.sh cost <work>`.
 Transcripts: `~/.claude/projects/<project>/<session>/subagents/agent-<id>.jsonl`; the ids are the `agents`
 value of the item's `state.md`.
+
+## Measurements
+
+Baseline, 5 items run 2026-12-07 to 2026-12-09 (Lead Claude Opus 5.5; roles as in the SKILL.md table; every
+request at effort `high`, the session's, except the deep review at `xhigh`), list price from `lane.sh cost`:
+
+| item | total | Lead | Lead requests | Lead context at end |
+|---|---|---|---|---|
+| addonly-idp-redirect | $27.30 | $15.23 | 220 | 364K |
+| client-scopes-exact | $32.27 | $12.28 | 177 | 338K |
+| issue503 | $40.33 | $11.74 | 161 | 344K |
+| issue513 | $23.38 | $8.19 | 145 | 254K |
+| protocol-mappers | $24.78 | $13.68 | 197 | 364K |
+
+- Cache reads are 96-98% of input tokens. The Lead's context is not compacted during an item; its late
+  requests cost the most.
+- Architect: the costliest sub-agent, $3.58-7.64 per item. Analyst: $0.78-1.25. Every plan carries
+  "Corrections to cause.md".
+- Deep review level: measured, `references/lead.md` "Deep review call".
+
+Open, not measured; compare each against the baseline with `lane.sh cost`, one change per item:
+
+- Lead `/compact` at the step 4 approval gate; state is on disk and the resume check restores it.
+- Effort per role (Agent tool `effort`, skill frontmatter `effort`): developer, fixer and QA at `medium`;
+  quality signals: QA first-run pass, fixer rounds, red/green proof.
+- Analyst folded into the architect (mode `cause`): quality signal: count of "Corrections to cause.md".
+- Cluster isolation: the hook and the prompts keep an agent out of other items' namespaces and realms; a
+  namespace-scoped kubeconfig and a realm-scoped Keycloak admin per item would enforce it.
 
 ## Smoke run of every script
 
