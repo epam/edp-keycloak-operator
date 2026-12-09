@@ -27,12 +27,11 @@ func CreateDefChain(k8sClient client.Client, scheme *runtime.Scheme, guard *dest
 				next: PutUsersRoles{
 					next: RealmSettings{
 						next: RealmLocalizationTexts{
-							next: AuthFlow{
-								next: UserProfile{
-									next: ConfigureEmail{
-										client: k8sClient,
-										guard:  guard,
-									},
+							next: UserProfile{
+								next: ConfigureEmail{
+									client: k8sClient,
+									guard:  guard,
+									next:   AuthFlow{},
 								},
 							},
 						},
