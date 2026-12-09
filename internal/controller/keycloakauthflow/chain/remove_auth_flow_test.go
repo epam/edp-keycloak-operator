@@ -11,6 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	"github.com/epam/edp-keycloak-operator/api/common"
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi/mocks"
@@ -116,6 +117,90 @@ func TestRemoveAuthFlow_Serve_TopLevel_BrowserFlowUnset(t *testing.T) {
 	h := NewRemoveAuthFlow(kc, k8sClient)
 	err := h.Serve(context.Background(), flow, testRealmName)
 	require.NoError(t, err)
+}
+
+// The mocks are strict: only GetRealm is expected, so a realm write, a flow lookup or a DELETE fails the test.
+func TestRemoveAuthFlow_Serve_TopLevel_BoundByRealm(t *testing.T) {
+	tests := []struct {
+		name         string
+		realmRef     common.RealmRef
+		realm        keycloakapi.RealmRepresentation
+		wantParts    []string
+		wantNotParts []string
+	}{
+		{
+			name:     "reset credentials binding",
+			realmRef: common.RealmRef{Kind: "KeycloakRealm", Name: "my-realm"},
+			realm: keycloakapi.RealmRepresentation{
+				BrowserFlow:          ptr.To("browser"),
+				ResetCredentialsFlow: ptr.To(testFlowAlias),
+			},
+			wantParts: []string{"resetCredentialsFlow", testRealmName, `KeycloakRealm "my-realm"`},
+		},
+		{
+			name:     "browser and reset credentials binding, browser binding is not touched",
+			realmRef: common.RealmRef{Kind: "KeycloakRealm", Name: "my-realm"},
+			realm: keycloakapi.RealmRepresentation{
+				BrowserFlow:          ptr.To(testFlowAlias),
+				ResetCredentialsFlow: ptr.To(testFlowAlias),
+			},
+			wantParts:    []string{"resetCredentialsFlow", testRealmName, `KeycloakRealm "my-realm"`},
+			wantNotParts: []string{"browserFlow"},
+		},
+		{
+			name:     "several bindings in table order",
+			realmRef: common.RealmRef{Kind: "KeycloakRealm", Name: "my-realm"},
+			realm: keycloakapi.RealmRepresentation{
+				FirstBrokerLoginFlow: ptr.To(testFlowAlias),
+				ResetCredentialsFlow: ptr.To(testFlowAlias),
+			},
+			wantParts: []string{"resetCredentialsFlow, firstBrokerLoginFlow"},
+		},
+		{
+			name:     "cluster realm names ClusterKeycloakRealm",
+			realmRef: common.RealmRef{Kind: "ClusterKeycloakRealm", Name: "my-cluster-realm"},
+			realm: keycloakapi.RealmRepresentation{
+				DockerAuthenticationFlow: ptr.To(testFlowAlias),
+			},
+			wantParts: []string{"dockerAuthenticationFlow", `ClusterKeycloakRealm "my-cluster-realm"`},
+		},
+		{
+			name:     "empty kind names KeycloakRealm",
+			realmRef: common.RealmRef{Name: "my-realm"},
+			realm: keycloakapi.RealmRepresentation{
+				RegistrationFlow: ptr.To(testFlowAlias),
+			},
+			wantParts: []string{"registrationFlow", `KeycloakRealm "my-realm"`},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockFlows := mocks.NewMockAuthFlowsClient(t)
+			mockRealms := mocks.NewMockRealmClient(t)
+			kc := &keycloakapi.KeycloakClient{AuthFlows: mockFlows, Realms: mockRealms}
+			k8sClient := fake.NewClientBuilder().WithScheme(newScheme(t)).Build()
+
+			flow := &keycloakApi.KeycloakAuthFlow{}
+			flow.Spec.Alias = testFlowAlias
+			flow.Spec.RealmRef = tt.realmRef
+			flow.Status.ID = testFlowID
+
+			mockRealms.EXPECT().GetRealm(context.Background(), testRealmName).Return(&tt.realm, nil, nil)
+
+			err := NewRemoveAuthFlow(kc, k8sClient).Serve(context.Background(), flow, testRealmName)
+
+			require.Error(t, err)
+
+			for _, part := range tt.wantParts {
+				assert.Contains(t, err.Error(), part)
+			}
+
+			for _, part := range tt.wantNotParts {
+				assert.NotContains(t, err.Error(), part)
+			}
+		})
+	}
 }
 
 func TestRemoveAuthFlow_Serve_TopLevel_EmptyStatusID(t *testing.T) {

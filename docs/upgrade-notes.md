@@ -248,6 +248,8 @@ The query also lists users that had no actions to lose. Check the required actio
 
 `KeycloakRealm.spec.browserFlow: ""` no longer fails the reconcile: it leaves the binding unchanged.
 
+Deleting a top-level `KeycloakAuthFlow` that a realm binds as other than the browser flow now fails with a message naming the binding, before any change in Keycloak. Bind another flow in the realm first; the next retry deletes the flow. A flow used by a client override or an identity provider still gets Keycloak's HTTP 500 without a reason.
+
 ```sh
 kubectl get keycloakrealms -A -o json | jq -r '.items[] | select(.spec.browserFlow != null) | "\(.metadata.namespace)/\(.metadata.name) \(.spec.browserFlow)"'
 kubectl get clusterkeycloakrealms -o json | jq -r '.items[] | select((.spec.authenticationFlows.browserFlow // "") != "") | "\(.metadata.name) \(.spec.authenticationFlows.browserFlow)"'
