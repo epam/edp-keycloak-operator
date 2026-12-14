@@ -131,6 +131,10 @@ func (h *Helper) createKeycloakClientFromAuthData(ctx context.Context, authData 
 		if err != nil {
 			return nil, err
 		}
+
+		if authData.AuthSpec.Realm != "" {
+			options = append(options, keycloakClient.WithRealm(authData.AuthSpec.Realm))
+		}
 	} else {
 		username, password, err := h.getCredentialsFromSecret(ctx, authData.SecretName, authData.SecretNamespace)
 		if err != nil {

@@ -1572,6 +1572,90 @@ func TestHelper_createKeycloakClientFromAuthData_withServiceAccount(t *testing.T
 	}
 }
 
+func TestHelper_createKeycloakClientFromAuthData_withAuthRealm(t *testing.T) {
+	s := runtime.NewScheme()
+	require.NoError(t, keycloakApi.AddToScheme(s))
+	require.NoError(t, corev1.AddToScheme(s))
+
+	// The server issues tokens only in the realm "my-realm", not in master.
+	mockServer := fakehttp.NewServerBuilder().
+		AddKeycloakAuthRespondersForRealm("my-realm").
+		BuildAndStart()
+	defer mockServer.Close()
+
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "auth-secret",
+			Namespace: defaultNamespace,
+		},
+		Data: map[string][]byte{
+			testPasswordKey: []byte("secret123"),
+		},
+	}
+	secretRef := common.SecretKeySelector{
+		LocalObjectReference: corev1.LocalObjectReference{Name: "auth-secret"},
+		Key:                  testPasswordKey,
+	}
+
+	tests := []struct {
+		name     string
+		authSpec *common.AuthSpec
+		wantErr  require.ErrorAssertionFunc
+	}{
+		{
+			name: "password grant requests the token in the auth realm",
+			authSpec: &common.AuthSpec{
+				Realm: "my-realm",
+				PasswordGrant: &common.PasswordGrantConfig{
+					Username:    common.SourceRefOrVal{Value: "admin"},
+					PasswordRef: secretRef,
+				},
+			},
+			wantErr: require.NoError,
+		},
+		{
+			name: "client credentials request the token in the auth realm",
+			authSpec: &common.AuthSpec{
+				Realm: "my-realm",
+				ClientCredentials: &common.ClientCredentialsConfig{
+					ClientID:        common.SourceRefOrVal{Value: "my-admin-client"},
+					ClientSecretRef: secretRef,
+				},
+			},
+			wantErr: require.NoError,
+		},
+		{
+			name: "empty realm requests the token in master",
+			authSpec: &common.AuthSpec{
+				PasswordGrant: &common.PasswordGrantConfig{
+					Username:    common.SourceRefOrVal{Value: "admin"},
+					PasswordRef: secretRef,
+				},
+			},
+			wantErr: require.Error,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			helper := &Helper{
+				guard:             destination.AllowAll(),
+				client:            fake.NewClientBuilder().WithScheme(s).WithObjects(secret).Build(),
+				operatorNamespace: defaultNamespace,
+			}
+
+			_, err := helper.createKeycloakClientFromAuthData(context.Background(), &KeycloakAuthData{
+				Url:             mockServer.GetURL(),
+				SecretNamespace: defaultNamespace,
+				KeycloakCRName:  testKeycloakName,
+				AuthSpec:        tt.authSpec,
+			})
+
+			tt.wantErr(t, err)
+		})
+	}
+}
+
 func TestHelper_CreateKeycloakClientFromRealmRef(t *testing.T) {
 	s := runtime.NewScheme()
 	require.NoError(t, keycloakApi.AddToScheme(s))

@@ -60,6 +60,8 @@ To install the Keycloak Operator, follow the steps below:
 
     Supported Keycloak versions: 26.4 to 26.8. The user holds the realm-management roles on realms it created only. On other realms it needs `manage-clients`, `manage-identity-providers` and, for `allowAdminRoleMapping`, `manage-realm`.
 
+    To use an admin user or a service account client that belongs to another realm instead, set `spec.auth.realm` together with `spec.auth.passwordGrant` or `spec.auth.clientCredentials`. Keycloak lets a token from a realm other than master manage only that realm, so such a connection cannot create new realms.
+
 2. Insert newly created user credentials into Kubernetes secret:
 
     ```yaml

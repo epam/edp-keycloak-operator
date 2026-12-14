@@ -13,6 +13,14 @@ type AuthSpec struct {
 	// ClientCredentials configures OAuth2 client credentials grant authentication.
 	// +optional
 	ClientCredentials *ClientCredentialsConfig `json:"clientCredentials,omitempty"`
+
+	// Realm is the Keycloak realm in which the operator requests its access token.
+	// Set it when the user of passwordGrant or the client of clientCredentials
+	// belongs to a realm other than master. When empty, the operator uses master.
+	// Keycloak lets a token from a realm other than master manage only that realm.
+	// +optional
+	// +kubebuilder:validation:MinLength=1
+	Realm string `json:"realm,omitempty"`
 }
 
 // PasswordGrantConfig holds configuration for resource owner password grant.
