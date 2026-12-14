@@ -576,3 +576,58 @@ func TestReconcile_ConditionOnlyStatusChangeIsPersisted(t *testing.T) {
 	require.NotNil(t, cond)
 	assert.Equal(t, int64(2), cond.ObservedGeneration)
 }
+
+func TestReconcile_UserDeletedInKeycloak(t *testing.T) {
+	t.Parallel()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, keycloakApi.AddToScheme(scheme))
+
+	key := client.ObjectKey{Namespace: "default", Name: "user"}
+	user := &keycloakApi.KeycloakRealmUser{
+		ObjectMeta: metav1.ObjectMeta{Namespace: key.Namespace, Name: key.Name, Generation: 1},
+		Spec:       keycloakApi.KeycloakRealmUserSpec{Username: "user", KeepResource: true},
+		Status:     keycloakApi.KeycloakRealmUserStatus{UserID: "deleted-id"},
+	}
+
+	cl := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithStatusSubresource(&keycloakApi.KeycloakRealmUser{}).
+		WithObjects(user).
+		Build()
+
+	users := v2mocks.NewMockUsersClient(t)
+	users.EXPECT().FindUserByUsername(mock.Anything, "realm", "user").
+		Return(nil, nil, keycloakapi.ErrNotFound).Once()
+
+	h := helpermock.NewMockControllerHelper(t)
+	h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
+	h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
+		Return(&keycloakapi.KeycloakClient{Users: users}, "realm", nil)
+
+	ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
+	r := NewReconcile(cl, h)
+
+	res, err := r.Reconcile(ctx, ctrl.Request{NamespacedName: key})
+	require.NoError(t, err, "a deleted user is reported, not retried")
+	assert.Zero(t, res.RequeueAfter)
+
+	got := &keycloakApi.KeycloakRealmUser{}
+	require.NoError(t, cl.Get(ctx, key, got))
+	assert.Contains(t, got.Status.Value, chain.ErrUserDeletedInKeycloak.Error())
+	assert.True(t, meta.IsStatusConditionTrue(got.Status.Conditions, chain.ConditionUserDeletedInKeycloak))
+
+	// A user with the same username exists again, for example created by an administrator: the operator takes it
+	// over and clears the condition.
+	users.EXPECT().FindUserByUsername(mock.Anything, "realm", "user").
+		Return(&keycloakapi.UserRepresentation{Id: ptr.To("new-id")}, nil, nil).Once()
+	users.EXPECT().UpdateUser(mock.Anything, "realm", "new-id", mock.Anything).Return(nil, nil)
+
+	_, err = r.Reconcile(ctx, ctrl.Request{NamespacedName: key})
+	require.NoError(t, err)
+
+	require.NoError(t, cl.Get(ctx, key, got))
+	assert.Equal(t, common.StatusOK, got.Status.Value)
+	assert.Equal(t, "new-id", got.Status.UserID)
+	assert.Nil(t, meta.FindStatusCondition(got.Status.Conditions, chain.ConditionUserDeletedInKeycloak))
+}

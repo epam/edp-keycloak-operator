@@ -235,6 +235,14 @@ type KeycloakRealmUserStatus struct {
 	// ActionsEmail reports the last request for the e-mail "execute actions" from spec.actionsEmail.
 	// +optional
 	ActionsEmail *ActionsEmailStatus `json:"actionsEmail,omitempty"`
+
+	// UserID is the ID of the Keycloak user that the operator created or took over.
+	// When the user with this ID no longer exists, someone deleted it in Keycloak. The operator then does not
+	// create the user again. It sets the condition UserDeletedInKeycloak and stops, until spec.actionsEmail asks
+	// for a new e-mail (a requestId that differs from status.actionsEmail.requestId); that request creates the
+	// user again and sends the e-mail. Deleting this resource and creating it again has the same effect.
+	// +optional
+	UserID string `json:"userId,omitempty"`
 }
 
 // +kubebuilder:object:root=true
