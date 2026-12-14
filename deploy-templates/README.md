@@ -158,6 +158,7 @@ Kubernetes: `>=1.32.0-0`
 | name | string | `"keycloak-operator"` | Application name string |
 | nodeSelector | object | `{}` | Node labels for pod assignment |
 | podLabels | object | `{}` | Labels to be added to the pod |
+| reconcileClusterResources | string | `nil` | Run the ClusterKeycloak and ClusterKeycloakRealm controllers. Defaults to true only when all namespaces are watched. |
 | replicaCount | int | `1` | Number of operator replicas. |
 | resources | object | `{"limits":{"memory":"192Mi"},"requests":{"cpu":"50m","memory":"64Mi"}}` | Resource limits and requests for the pod |
 | securityContext | object | `{"runAsNonRoot":true}` | Deployment Security Context Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/ |
@@ -168,3 +169,4 @@ Kubernetes: `>=1.32.0-0`
 | serviceAccount.name | string | `"edp-keycloak-operator"` | The name of the ServiceAccount to use. Defaults to "edp-keycloak-operator" |
 | successReconcileTimeout | string | `""` | Interval for periodic reconciliation after a successful reconcile, as a Go duration with a unit (for example "10m"); a bare number is rejected. Applies to KeycloakRealm, KeycloakClient, KeycloakRealmGroup, KeycloakRealmRole and KeycloakRealmRoleBatch. Empty disables periodic reconciliation for these resources: they reconcile only on CR changes, operator restart, or the cache resync (~10h). Keycloak and KeycloakRealmUser have no periodic reconciliation. Other resources use fixed intervals and are not affected. |
 | tolerations | list | `[]` | Node tolerations for server scheduling to nodes with taints |
+| watchNamespaces | list | `[]` | Namespaces to watch when clusterReconciliationEnabled is true. Entries are names or shell patterns such as `app-*`; a `!` prefix excludes matching namespaces. An empty list watches all namespaces. |

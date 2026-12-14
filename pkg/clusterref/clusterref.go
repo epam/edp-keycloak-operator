@@ -62,7 +62,7 @@ func (r *Resolver) requireClusterMode(kind, name string) error {
 	}
 
 	return fmt.Errorf(
-		"%w: %s %q is not served: the operator watches a single namespace (WATCH_NAMESPACE is set)",
+		"%w: %s %q is not served: the operator watches a list of namespaces (WATCH_NAMESPACE names them)",
 		ErrClusterModeDisabled, kind, name,
 	)
 }

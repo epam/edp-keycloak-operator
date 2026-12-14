@@ -65,6 +65,13 @@ extraVolumeMounts: []
 #  With false, references to ClusterKeycloak and ClusterKeycloakRealm are denied.
 clusterReconciliationEnabled: false
 
+# -- Namespaces to watch when clusterReconciliationEnabled is true. Entries are names or shell patterns such as `app-*`;
+# a `!` prefix excludes matching namespaces. An empty list watches all namespaces.
+watchNamespaces: []
+
+# -- Run the ClusterKeycloak and ClusterKeycloakRealm controllers. Defaults to true only when all namespaces are watched.
+reconcileClusterResources: null
+
 # -- If set to true, the operator will set the owner reference for all resources that have Keycloak or KeycloakRealm as reference.
 # This is legacy behavior and not recommended for use. In the future, this will be set to false by default.
 enableOwnerRef: true

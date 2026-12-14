@@ -254,8 +254,9 @@ make start-keycloak
 
 The operator requires the following environment variables:
 
-- `WATCH_NAMESPACE`: Namespace where the operator will reconcile resources (empty string means all namespaces)
+- `WATCH_NAMESPACE`: Namespaces where the operator will reconcile resources (empty string means all namespaces). Accepts a comma-separated list of names and shell patterns (`*`, `?`, `[...]`). An entry prefixed with `!` excludes the matching namespaces; a list with only exclusions watches all other namespaces.
 - `OPERATOR_NAMESPACE`: Namespace used for cluster resources to get secrets with credentials
+- `RECONCILE_CLUSTER_RESOURCES`: Optional. Enables (`true`) or disables (`false`) the ClusterKeycloak and ClusterKeycloakRealm controllers. By default they run only when all namespaces are watched.
 
 ```bash
 # Example: Run operator watching all namespaces, using default namespace for secrets
@@ -264,6 +265,10 @@ export OPERATOR_NAMESPACE="default"
 
 # Or watch only a specific namespace
 export WATCH_NAMESPACE="default"
+export OPERATOR_NAMESPACE="default"
+
+# Or watch all namespaces that start with "team-", except "team-sandbox"
+export WATCH_NAMESPACE="team-*,!team-sandbox"
 export OPERATOR_NAMESPACE="default"
 ```
 

@@ -19,7 +19,6 @@ import (
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
-	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/certwatcher"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
@@ -52,6 +51,7 @@ import (
 	"github.com/epam/edp-keycloak-operator/pkg/destination"
 	"github.com/epam/edp-keycloak-operator/pkg/secretref"
 	"github.com/epam/edp-keycloak-operator/pkg/util"
+	"github.com/epam/edp-keycloak-operator/pkg/watchnamespace"
 )
 
 var (
@@ -63,6 +63,8 @@ const (
 	keycloakOperatorLock    = "edp-keycloak-operator-lock"
 	successReconcileTimeout = "SUCCESS_RECONCILE_TIMEOUT"
 	operatorNamespaceEnv    = "OPERATOR_NAMESPACE"
+
+	reconcileClusterResourcesEnv = "RECONCILE_CLUSTER_RESOURCES"
 
 	allowedDestinationHostsEnv     = "ALLOWED_DESTINATION_HOSTS"
 	enforceDestinationAllowlistEnv = "ENFORCE_DESTINATION_ALLOWLIST"
@@ -224,7 +226,27 @@ func main() {
 		os.Exit(1)
 	}
 
-	clusterMode := ns == ""
+	watchFilter, err := watchnamespace.Parse(ns)
+	if err != nil {
+		setupLog.Error(err, "unable to parse watch namespace")
+		os.Exit(1)
+	}
+
+	reconcileClusterResources, err := getReconcileClusterResources(watchFilter)
+	if err != nil {
+		setupLog.Error(err, "unable to parse "+reconcileClusterResourcesEnv)
+		os.Exit(1)
+	}
+
+	// Patterns and exclusions need cluster-wide read access, which also covers the cluster kinds.
+	clusterMode := watchFilter.Namespaces() == nil || reconcileClusterResources
+
+	setupLog.Info("Watch namespaces configured",
+		"watchNamespace", watchFilter.String(),
+		"reconcileClusterResources", reconcileClusterResources,
+		"clusterMode", clusterMode)
+
+	cacheOptions, newCache := watchFilter.CacheOptions(scheme, keycloakApi.GroupVersion.Group)
 
 	cfg := ctrl.GetConfigOrDie()
 
@@ -235,10 +257,9 @@ func main() {
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
 		LeaderElectionID:       keycloakOperatorLock,
-		Cache: cache.Options{
-			DefaultNamespaces: map[string]cache.Config{ns: {}},
-		},
-		Client: managerClientOptions(),
+		Cache:                  cacheOptions,
+		NewCache:               newCache,
+		Client:                 managerClientOptions(),
 	})
 	if err != nil {
 		setupLog.Error(err, "unable to start manager")
@@ -357,7 +378,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if clusterMode {
+	if reconcileClusterResources {
 		if err = clusterkeycloak.NewReconcile(mgr.GetClient(), mgr.GetScheme(), h).
 			SetupWithManager(mgr); err != nil {
 			setupLog.Error(err, "unable to create clusterkeycloak controller")
@@ -510,6 +531,21 @@ func getOperatorNamespace() (string, error) {
 	}
 
 	return ns, nil
+}
+
+// getReconcileClusterResources defaults to true only when all namespaces are watched.
+func getReconcileClusterResources(filter *watchnamespace.Filter) (bool, error) {
+	val, exists := os.LookupEnv(reconcileClusterResourcesEnv)
+	if !exists || val == "" {
+		return filter.All(), nil
+	}
+
+	b, err := strconv.ParseBool(val)
+	if err != nil {
+		return false, fmt.Errorf("invalid value %q: %w", val, err)
+	}
+
+	return b, nil
 }
 
 func enableOwnerRef() bool {

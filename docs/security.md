@@ -39,12 +39,19 @@ Which list governs a reference:
 | `spec.realmRef` to a KeycloakRealm that uses a ClusterKeycloak | ClusterKeycloak | the KeycloakRealm namespace, which is the resource namespace |
 | ClusterKeycloakRealm to its ClusterKeycloak | none | cluster-scoped, not checked |
 
-A namespaced install is an operator with `WATCH_NAMESPACE` set: Helm `clusterReconciliationEnabled: false`, the
-kustomize manifest, an OLM OwnNamespace or SingleNamespace install. It denies every reference to a ClusterKeycloak or
+A namespaced install is an operator whose `WATCH_NAMESPACE` lists namespace names only, with cluster resource
+reconciliation off: Helm `clusterReconciliationEnabled: false`, the kustomize manifest, an OLM OwnNamespace,
+SingleNamespace or MultiNamespace install. It denies every reference to a ClusterKeycloak or
 ClusterKeycloakRealm, whatever its `spec.allowedNamespaces`; its webhooks do not check such references, and the
 controller reports the denial in `status.value`. With a cluster-wide and a namespaced operator on one cluster, a
 namespaced operator denies every cluster reference and reports `cluster reconciliation is disabled` in `status.value`,
 also for resources a cluster-wide operator serves.
+
+An operator whose `WATCH_NAMESPACE` holds patterns or exclusions, such as Helm `watchNamespaces: ["team-*"]`, reads
+the cluster with a cluster role and serves cluster references from the namespaces it watches; `spec.allowedNamespaces`
+still applies. It reconciles ClusterKeycloak and ClusterKeycloakRealm only with Helm `reconcileClusterResources: true`.
+Keep the `WATCH_NAMESPACE` lists of operators on one cluster disjoint, and let only one of them reconcile cluster
+resources.
 
 Enforcement:
 

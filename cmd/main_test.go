@@ -25,6 +25,7 @@ import (
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
 	keycloakAlpha "github.com/epam/edp-keycloak-operator/api/v1alpha1"
+	"github.com/epam/edp-keycloak-operator/pkg/watchnamespace"
 )
 
 // makeDestinationGuard is the only place the operator's security policy is read from the
@@ -104,6 +105,37 @@ func TestMakeDestinationGuard(t *testing.T) {
 
 			assert.ElementsMatch(t, tt.wantHosts, guard.Hosts())
 			assert.Equal(t, tt.wantEnforce, guard.Enforcing())
+		})
+	}
+}
+
+// Cluster resources default to on only when every namespace is watched.
+func TestGetReconcileClusterResources(t *testing.T) {
+	tests := []struct {
+		name           string
+		watchNamespace string
+		env            string
+		want           bool
+		wantErr        require.ErrorAssertionFunc
+	}{
+		{name: "all namespaces", want: true, wantErr: require.NoError},
+		{name: "names", watchNamespace: "ns-a,ns-b", want: false, wantErr: require.NoError},
+		{name: "exclusions", watchNamespace: "!ns-a", want: false, wantErr: require.NoError},
+		{name: "enabled for a pattern", watchNamespace: "team-*", env: "true", want: true, wantErr: require.NoError},
+		{name: "disabled for all namespaces", env: "false", want: false, wantErr: require.NoError},
+		{name: "invalid value", env: "maybe", wantErr: require.Error},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv(reconcileClusterResourcesEnv, tt.env)
+
+			filter, err := watchnamespace.Parse(tt.watchNamespace)
+			require.NoError(t, err)
+
+			got, err := getReconcileClusterResources(filter)
+			tt.wantErr(t, err)
+			assert.Equal(t, tt.want, got)
 		})
 	}
 }
