@@ -235,6 +235,24 @@ type KeycloakRealmUserStatus struct {
 	// ActionsEmail reports the last request for the e-mail "execute actions" from spec.actionsEmail.
 	// +optional
 	ActionsEmail *ActionsEmailStatus `json:"actionsEmail,omitempty"`
+
+	// EmailVerified reports whether Keycloak marks the e-mail address of the user as verified.
+	// The operator reads emailVerified, requiredActions and hasPassword from Keycloak at the end of every
+	// successful reconciliation. While the user has required actions, or has not completed the actions of
+	// the sent actions e-mail, the operator reconciles the user every 5 minutes, so these fields show when
+	// the user completes them.
+	// +optional
+	EmailVerified bool `json:"emailVerified,omitempty"`
+
+	// RequiredActions lists the required actions that Keycloak stores for the user, sorted by name.
+	// Actions that the user performs through the link of an actions e-mail are not listed here,
+	// because Keycloak keeps them in the link and not on the user.
+	// +optional
+	RequiredActions []string `json:"requiredActions,omitempty"`
+
+	// HasPassword reports whether the user has a password credential in Keycloak.
+	// +optional
+	HasPassword bool `json:"hasPassword,omitempty"`
 }
 
 // +kubebuilder:object:root=true

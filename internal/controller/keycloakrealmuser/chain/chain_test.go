@@ -25,6 +25,10 @@ func TestMakeChain_VerifyUserAttributesOrder(t *testing.T) {
 				if _, ok := h.(*SendActionsEmail); ok {
 					return i
 				}
+			case *ObserveUser:
+				if _, ok := h.(*ObserveUser); ok {
+					return i
+				}
 			case *CleanupResource:
 				if _, ok := h.(*CleanupResource); ok {
 					return i
@@ -50,4 +54,9 @@ func TestMakeChain_VerifyUserAttributesOrder(t *testing.T) {
 	require.NotEqual(t, -1, sendEmail, "SendActionsEmail missing from chain")
 	assert.Less(t, verify, sendEmail, "SendActionsEmail must follow VerifyUserAttributes")
 	assert.Less(t, sendEmail, cleanup, "SendActionsEmail must precede CleanupResource")
+
+	observe := indexOf(&ObserveUser{})
+	require.NotEqual(t, -1, observe, "ObserveUser missing from chain")
+	assert.Less(t, sendEmail, observe, "ObserveUser must follow SendActionsEmail")
+	assert.Less(t, observe, cleanup, "ObserveUser must precede CleanupResource")
 }

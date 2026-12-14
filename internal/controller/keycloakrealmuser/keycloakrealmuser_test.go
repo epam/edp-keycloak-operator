@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/go-logr/logr"
 	"github.com/stretchr/testify/assert"
@@ -161,6 +162,145 @@ func TestMigratePasswordSecret(t *testing.T) {
 
 			assert.Equal(t, tt.wantMigrate, migratePasswordSecret(user))
 			assert.Equal(t, tt.wantSecret, user.Spec.PasswordSecret)
+		})
+	}
+}
+
+func TestAwaitsEmailActions(t *testing.T) {
+	invitation := &keycloakApi.ActionsEmail{RequestID: "2", Actions: []string{"VERIFY_EMAIL", "UPDATE_PASSWORD"}}
+	sent := &keycloakApi.ActionsEmailStatus{RequestID: "2"}
+
+	tests := []struct {
+		name   string
+		spec   *keycloakApi.ActionsEmail
+		status keycloakApi.KeycloakRealmUserStatus
+		want   bool
+	}{
+		{
+			name:   "no actions e-mail",
+			status: keycloakApi.KeycloakRealmUserStatus{ActionsEmail: sent},
+		},
+		{
+			name:   "current request not sent yet",
+			spec:   invitation,
+			status: keycloakApi.KeycloakRealmUserStatus{ActionsEmail: &keycloakApi.ActionsEmailStatus{RequestID: "1"}},
+		},
+		{
+			name:   "invited user without password",
+			spec:   invitation,
+			status: keycloakApi.KeycloakRealmUserStatus{ActionsEmail: sent, EmailVerified: true},
+			want:   true,
+		},
+		{
+			name:   "invited user with unverified e-mail address",
+			spec:   invitation,
+			status: keycloakApi.KeycloakRealmUserStatus{ActionsEmail: sent, HasPassword: true},
+			want:   true,
+		},
+		{
+			name: "requested action still stored on the user",
+			spec: invitation,
+			status: keycloakApi.KeycloakRealmUserStatus{
+				ActionsEmail: sent, EmailVerified: true, HasPassword: true, RequiredActions: []string{"UPDATE_PASSWORD"},
+			},
+			want: true,
+		},
+		{
+			name:   "user who completed the invitation",
+			spec:   invitation,
+			status: keycloakApi.KeycloakRealmUserStatus{ActionsEmail: sent, EmailVerified: true, HasPassword: true},
+		},
+		{
+			name:   "password reset of a user with an unverified e-mail address",
+			spec:   &keycloakApi.ActionsEmail{RequestID: "2", Actions: []string{"UPDATE_PASSWORD"}},
+			status: keycloakApi.KeycloakRealmUserStatus{ActionsEmail: sent, HasPassword: true},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			user := &keycloakApi.KeycloakRealmUser{
+				Spec:   keycloakApi.KeycloakRealmUserSpec{ActionsEmail: tt.spec},
+				Status: tt.status,
+			}
+
+			assert.Equal(t, tt.want, awaitsEmailActions(user))
+		})
+	}
+}
+
+func TestReconcile_RequeueWhileRequiredActionsAreOpen(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name            string
+		actionsEmail    *keycloakApi.ActionsEmail
+		status          keycloakApi.KeycloakRealmUserStatus
+		requiredActions *[]string
+		wantRequeue     time.Duration
+	}{
+		{
+			name:            "adopted user with a temporary password and no actions e-mail",
+			requiredActions: &[]string{"UPDATE_PASSWORD"},
+			wantRequeue:     userActionsRequeuePeriod,
+		},
+		{
+			name:            "user without required actions and without actions e-mail",
+			requiredActions: &[]string{},
+		},
+		{
+			name:         "invited user who has not verified the e-mail address yet",
+			actionsEmail: &keycloakApi.ActionsEmail{RequestID: "1", Actions: []string{"VERIFY_EMAIL"}},
+			status:       keycloakApi.KeycloakRealmUserStatus{ActionsEmail: &keycloakApi.ActionsEmailStatus{RequestID: "1"}},
+			wantRequeue:  userActionsRequeuePeriod,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			scheme := runtime.NewScheme()
+			require.NoError(t, keycloakApi.AddToScheme(scheme))
+
+			key := client.ObjectKey{Namespace: "default", Name: "user"}
+			user := &keycloakApi.KeycloakRealmUser{
+				ObjectMeta: metav1.ObjectMeta{Namespace: key.Namespace, Name: key.Name, Generation: 1},
+				Spec: keycloakApi.KeycloakRealmUserSpec{
+					Username: "user", KeepResource: true, ActionsEmail: tt.actionsEmail,
+				},
+				Status: tt.status,
+			}
+
+			cl := fake.NewClientBuilder().
+				WithScheme(scheme).
+				WithStatusSubresource(&keycloakApi.KeycloakRealmUser{}).
+				WithObjects(user).
+				Build()
+
+			users := v2mocks.NewMockUsersClient(t)
+			users.EXPECT().FindUserByUsername(mock.Anything, "realm", "user").
+				Return(&keycloakapi.UserRepresentation{Id: ptr.To("user-id")}, nil, nil)
+			users.EXPECT().UpdateUser(mock.Anything, "realm", "user-id", mock.Anything).Return(nil, nil)
+			users.EXPECT().GetUser(mock.Anything, "realm", "user-id").
+				Return(&keycloakapi.UserRepresentation{Id: ptr.To("user-id"), RequiredActions: tt.requiredActions}, nil, nil)
+			users.EXPECT().GetUserCredentials(mock.Anything, "realm", "user-id").
+				Return([]keycloakapi.CredentialRepresentation{{Type: ptr.To("password")}}, nil, nil)
+
+			h := helpermock.NewMockControllerHelper(t)
+			h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
+			h.EXPECT().CreateKeycloakClientFromRealmRef(mock.Anything, mock.Anything).
+				Return(&keycloakapi.KeycloakClient{Users: users}, "realm", nil)
+
+			ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
+
+			res, err := NewReconcile(cl, h).Reconcile(ctx, ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantRequeue, res.RequeueAfter)
+
+			got := &keycloakApi.KeycloakRealmUser{}
+			require.NoError(t, cl.Get(ctx, key, got))
+			assert.Equal(t, common.StatusOK, got.Status.Value)
 		})
 	}
 }
@@ -548,6 +688,10 @@ func TestReconcile_ConditionOnlyStatusChangeIsPersisted(t *testing.T) {
 		Return(&keycloakapi.UserRepresentation{Id: ptr.To("user-id")}, nil, nil)
 	users.EXPECT().UpdateUser(mock.Anything, "realm", "user-id", mock.Anything).Return(nil, nil)
 	users.EXPECT().SetUserPassword(mock.Anything, "realm", "user-id", mock.Anything).Return(nil, nil).Once()
+	users.EXPECT().GetUser(mock.Anything, "realm", "user-id").
+		Return(&keycloakapi.UserRepresentation{Id: ptr.To("user-id"), EmailVerified: ptr.To(true)}, nil, nil)
+	users.EXPECT().GetUserCredentials(mock.Anything, "realm", "user-id").
+		Return([]keycloakapi.CredentialRepresentation{{Type: ptr.To("password")}}, nil, nil)
 
 	h := helpermock.NewMockControllerHelper(t)
 	h.EXPECT().SetRealmOwnerRef(mock.Anything, mock.Anything).Return(nil)
@@ -563,6 +707,8 @@ func TestReconcile_ConditionOnlyStatusChangeIsPersisted(t *testing.T) {
 	got := &keycloakApi.KeycloakRealmUser{}
 	require.NoError(t, cl.Get(ctx, key, got))
 	require.NotEmpty(t, got.Status.PasswordSecretHash)
+	assert.True(t, got.Status.EmailVerified)
+	assert.True(t, got.Status.HasPassword)
 
 	got.Generation = 2
 	require.NoError(t, cl.Update(ctx, got))

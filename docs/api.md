@@ -9067,12 +9067,30 @@ KeycloakRealmUserStatus defines the observed state of KeycloakRealmUser.
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>emailVerified</b></td>
+        <td>boolean</td>
+        <td>
+          EmailVerified reports whether Keycloak marks the e-mail address of the user as verified.
+The operator reads emailVerified, requiredActions and hasPassword from Keycloak at the end of every
+successful reconciliation. While the user has required actions, or has not completed the actions of
+the sent actions e-mail, the operator reconciles the user every 5 minutes, so these fields show when
+the user completes them.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>failureCount</b></td>
         <td>integer</td>
         <td>
           <br/>
           <br/>
             <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>hasPassword</b></td>
+        <td>boolean</td>
+        <td>
+          HasPassword reports whether the user has a password credential in Keycloak.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -9092,6 +9110,15 @@ Secret name, key, temporary flag, realm name and Keycloak user ID,
 plus the Secret UID and resourceVersion for a non-temporary password.
 It contains no secret-derived data.
 Empty when the password comes from spec.password or no password was written from passwordSecret.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>requiredActions</b></td>
+        <td>[]string</td>
+        <td>
+          RequiredActions lists the required actions that Keycloak stores for the user, sorted by name.
+Actions that the user performs through the link of an actions e-mail are not listed here,
+because Keycloak keeps them in the link and not on the user.<br/>
         </td>
         <td>false</td>
       </tr><tr>
