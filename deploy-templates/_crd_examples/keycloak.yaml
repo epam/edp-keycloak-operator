@@ -48,6 +48,24 @@ spec:
         key: client-secret
 
 ---
+# Client credentials of a client in a realm other than master.
+# The token of this client can manage only the realm my-realm.
+apiVersion: v1.edp.epam.com/v1
+kind: Keycloak
+metadata:
+  name: keycloak-token-realm
+spec:
+  url: https://keycloak.example.com
+  auth:
+    realm: my-realm
+    clientCredentials:
+      clientId:
+        value: my-admin-client
+      clientSecretRef:
+        name: keycloak-client-secret
+        key: client-secret
+
+---
 # In-cluster Service URL; the certificate is issued for the public hostname
 apiVersion: v1.edp.epam.com/v1
 kind: Keycloak

@@ -2024,6 +2024,16 @@ When set, Secret and AdminType fields are ignored.
           PasswordGrant configures resource owner password grant authentication.<br/>
         </td>
         <td>false</td>
+      </tr><tr>
+        <td><b>realm</b></td>
+        <td>string</td>
+        <td>
+          Realm is the Keycloak realm in which the operator requests its access token.
+Set it when the user of passwordGrant or the client of clientCredentials
+belongs to a realm other than master. When empty, the operator uses master.
+Keycloak lets a token from a realm other than master manage only that realm.<br/>
+        </td>
+        <td>false</td>
       </tr></tbody>
 </table>
 
@@ -9268,6 +9278,16 @@ When set, Secret and AdminType fields are ignored.
         <td>object</td>
         <td>
           PasswordGrant configures resource owner password grant authentication.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>realm</b></td>
+        <td>string</td>
+        <td>
+          Realm is the Keycloak realm in which the operator requests its access token.
+Set it when the user of passwordGrant or the client of clientCredentials
+belongs to a realm other than master. When empty, the operator uses master.
+Keycloak lets a token from a realm other than master manage only that realm.<br/>
         </td>
         <td>false</td>
       </tr></tbody>

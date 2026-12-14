@@ -210,6 +210,14 @@ spec:
                     - passwordRef
                     - username
                     type: object
+                  realm:
+                    description: |-
+                      Realm is the Keycloak realm in which the operator requests its access token.
+                      Set it when the user of passwordGrant or the client of clientCredentials
+                      belongs to a realm other than master. When empty, the operator uses master.
+                      Keycloak lets a token from a realm other than master manage only that realm.
+                    minLength: 1
+                    type: string
                 type: object
                 x-kubernetes-validations:
                 - message: one of passwordGrant or clientCredentials must be set

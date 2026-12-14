@@ -55,6 +55,8 @@ Helm does not upgrade CRDs. See [Upgrade](https://github.com/epam/edp-keycloak-o
 
 1. Create a User in the Keycloak `Master` realm, and assign a `create-realm` role.
 
+    To use an admin user or a service account client that belongs to another realm instead, set `spec.auth.realm` together with `spec.auth.passwordGrant` or `spec.auth.clientCredentials`. Keycloak lets a token from a realm other than master manage only that realm, so such a connection cannot create new realms.
+
 2. Insert newly created user credentials into Kubernetes secret:
 
     ```yaml
