@@ -8678,6 +8678,19 @@ KeycloakRealmUserSpec defines the desired state of KeycloakRealmUser.
         </td>
         <td>true</td>
       </tr><tr>
+        <td><b><a href="#keycloakrealmuserspecactionsemail">actionsEmail</a></b></td>
+        <td>object</td>
+        <td>
+          ActionsEmail asks Keycloak to send the user the e-mail "execute actions" (for example,
+verify the e-mail address and set a password). The operator sends the e-mail once per
+requestId: it sends it when spec.actionsEmail.requestId differs from
+status.actionsEmail.requestId. Change the requestId to send the e-mail again.
+The user needs an e-mail address and the realm needs an SMTP server.<br/>
+          <br/>
+            <i>Validations</i>:<li>!has(self.redirectUri) || has(self.clientId): clientId is required when redirectUri is set</li>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>attributes</b></td>
         <td>map[string]string</td>
         <td>
@@ -8877,6 +8890,72 @@ RealmRef is reference to Realm custom resource.
 </table>
 
 
+### KeycloakRealmUser.spec.actionsEmail
+<sup><sup>[↩ Parent](#keycloakrealmuserspec)</sup></sup>
+
+
+
+ActionsEmail asks Keycloak to send the user the e-mail "execute actions" (for example,
+verify the e-mail address and set a password). The operator sends the e-mail once per
+requestId: it sends it when spec.actionsEmail.requestId differs from
+status.actionsEmail.requestId. Change the requestId to send the e-mail again.
+The user needs an e-mail address and the realm needs an SMTP server.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>actions</b></td>
+        <td>[]string</td>
+        <td>
+          Actions is the list of required actions the e-mail asks the user to perform,
+for example VERIFY_EMAIL, UPDATE_PASSWORD, UPDATE_PROFILE or CONFIGURE_TOTP.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>requestId</b></td>
+        <td>string</td>
+        <td>
+          RequestID identifies the request. A new value sends the e-mail again.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>clientId</b></td>
+        <td>string</td>
+        <td>
+          ClientID is the client to which Keycloak redirects the user after the actions.
+Required when redirectUri is set.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>lifespan</b></td>
+        <td>integer</td>
+        <td>
+          Lifespan is the number of seconds the link in the e-mail stays valid.
+When omitted, Keycloak uses the lifespan configured in the realm (12 hours by default).<br/>
+          <br/>
+            <i>Format</i>: int32<br/>
+            <i>Minimum</i>: 1<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>redirectUri</b></td>
+        <td>string</td>
+        <td>
+          RedirectURI is the address to which Keycloak redirects the user after the actions.
+It must be a valid redirect URI of the client in clientId.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
 ### KeycloakRealmUser.spec.clientRoles[index]
 <sup><sup>[↩ Parent](#keycloakrealmuserspec)</sup></sup>
 
@@ -8974,10 +9053,28 @@ KeycloakRealmUserStatus defines the observed state of KeycloakRealmUser.
         </tr>
     </thead>
     <tbody><tr>
+        <td><b><a href="#keycloakrealmuserstatusactionsemail">actionsEmail</a></b></td>
+        <td>object</td>
+        <td>
+          ActionsEmail reports the last request for the e-mail "execute actions" from spec.actionsEmail.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b><a href="#keycloakrealmuserstatusconditionsindex">conditions</a></b></td>
         <td>[]object</td>
         <td>
           Conditions represent the latest available observations of an object's state.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>emailVerified</b></td>
+        <td>boolean</td>
+        <td>
+          EmailVerified reports whether Keycloak marks the e-mail address of the user as verified.
+The operator reads emailVerified, requiredActions and hasPassword from Keycloak at the end of every
+successful reconciliation. While the user has required actions, or has not completed the actions of
+the sent actions e-mail, the operator reconciles the user every 5 minutes, so these fields show when
+the user completes them.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -8987,6 +9084,13 @@ KeycloakRealmUserStatus defines the observed state of KeycloakRealmUser.
           <br/>
           <br/>
             <i>Format</i>: int64<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>hasPassword</b></td>
+        <td>boolean</td>
+        <td>
+          HasPassword reports whether the user has a password credential in Keycloak.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -9009,10 +9113,64 @@ Empty when the password comes from spec.password or no password was written from
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>requiredActions</b></td>
+        <td>[]string</td>
+        <td>
+          RequiredActions lists the required actions that Keycloak stores for the user, sorted by name.
+Actions that the user performs through the link of an actions e-mail are not listed here,
+because Keycloak keeps them in the link and not on the user.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>value</b></td>
         <td>string</td>
         <td>
           <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### KeycloakRealmUser.status.actionsEmail
+<sup><sup>[↩ Parent](#keycloakrealmuserstatus)</sup></sup>
+
+
+
+ActionsEmail reports the last request for the e-mail "execute actions" from spec.actionsEmail.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>message</b></td>
+        <td>string</td>
+        <td>
+          Message describes the result of the last attempt. When sending failed, it contains the
+error from Keycloak, and the operator retries with back-off.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>requestId</b></td>
+        <td>string</td>
+        <td>
+          RequestID is the requestId of the last e-mail that Keycloak accepted.
+When it equals spec.actionsEmail.requestId, the e-mail of the current request was sent.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>sentAt</b></td>
+        <td>string</td>
+        <td>
+          SentAt is the time at which Keycloak accepted the e-mail of requestId.<br/>
+          <br/>
+            <i>Format</i>: date-time<br/>
         </td>
         <td>false</td>
       </tr></tbody>

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	k8sErrors "k8s.io/apimachinery/pkg/api/errors"
@@ -22,7 +24,15 @@ import (
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
 )
 
-const finalizerName = "keycloak.realmuser.operator.finalizer.name"
+const (
+	finalizerName = "keycloak.realmuser.operator.finalizer.name"
+
+	verifyEmailAction    = "VERIFY_EMAIL"
+	updatePasswordAction = "UPDATE_PASSWORD"
+
+	// userActionsRequeuePeriod is how often the operator reads a user with open actions from Keycloak.
+	userActionsRequeuePeriod = 5 * time.Minute
+)
 
 type Helper interface {
 	TryRemoveFinalizer(ctx context.Context, obj client.Object, finalizer string) error
@@ -116,7 +126,40 @@ func (r *Reconcile) Reconcile(ctx context.Context, request reconcile.Request) (c
 
 	log.Info("Reconciling KeycloakRealmUser done")
 
+	if awaitsUserActions(&instance) {
+		return ctrl.Result{RequeueAfter: userActionsRequeuePeriod}, nil
+	}
+
 	return ctrl.Result{}, nil
+}
+
+// awaitsUserActions tells whether the user has open actions: the actions of the sent actions e-mail, or
+// required actions stored on the user, such as UPDATE_PASSWORD after a temporary password.
+func awaitsUserActions(user *keycloakApi.KeycloakRealmUser) bool {
+	return awaitsEmailActions(user) || len(user.Status.RequiredActions) > 0
+}
+
+// awaitsEmailActions tells whether the user has not yet completed an action of the sent actions e-mail.
+// Keycloak keeps these actions in the link of the e-mail and not on the user, so the operator recognises
+// VERIFY_EMAIL by the verified e-mail address and UPDATE_PASSWORD by the password credential.
+func awaitsEmailActions(user *keycloakApi.KeycloakRealmUser) bool {
+	request := user.Spec.ActionsEmail
+	if request == nil || user.Status.ActionsEmail == nil || user.Status.ActionsEmail.RequestID != request.RequestID {
+		return false
+	}
+
+	for _, action := range request.Actions {
+		switch {
+		case slices.Contains(user.Status.RequiredActions, action):
+			return true
+		case action == verifyEmailAction && !user.Status.EmailVerified:
+			return true
+		case action == updatePasswordAction && !user.Status.HasPassword:
+			return true
+		}
+	}
+
+	return false
 }
 
 func (r *Reconcile) applyDefaults(ctx context.Context, instance *keycloakApi.KeycloakRealmUser) (bool, error) {

@@ -39,7 +39,13 @@ type UsersClient interface {
 	// DeleteUserCredential removes a specific credential (e.g., reset TOTP) from a user.
 	DeleteUserCredential(ctx context.Context, realm, userID, credentialID string) (*Response, error)
 	// ExecuteActionsEmail triggers email actions (e.g., verify email, update password) for a user.
-	ExecuteActionsEmail(ctx context.Context, realm, userID string, actions []string) (*Response, error)
+	// params sets the link lifespan, the client and the redirect URI; nil uses the Keycloak defaults.
+	ExecuteActionsEmail(
+		ctx context.Context,
+		realm, userID string,
+		actions []string,
+		params *ExecuteActionsEmailParams,
+	) (*Response, error)
 	// SendVerifyEmail sends a verification email to a user.
 	SendVerifyEmail(ctx context.Context, realm, userID string) (*Response, error)
 	// ImpersonateUser initiates an impersonation session for the given user.
