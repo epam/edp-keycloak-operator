@@ -9,11 +9,11 @@
 // update that list when adding a call site.
 //
 // The guard judges only fields this operator version knows: spec.url, spec.tlsServerName,
-// spec.smtp.connection.host, and the destination and credential keys listed below. Values in
-// unrecognised config keys are not judged. RBAC on the resource kinds is the primary control: a
-// principal that may write them is trusted with the Secrets of its namespace
-// (deploy-templates/values.yaml). Egress control for the Keycloak pod itself belongs to a
-// NetworkPolicy.
+// spec.smtp.connection.host (also when read through hostRef), and the destination and credential
+// keys listed below. Values in unrecognised config keys are not judged. RBAC on the resource
+// kinds is the primary control: a principal that may write them is trusted with the Secrets of
+// its namespace (deploy-templates/values.yaml). Egress control for the Keycloak pod itself
+// belongs to a NetworkPolicy.
 package destination
 
 import (

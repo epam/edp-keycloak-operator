@@ -106,14 +106,29 @@ spec:
   smtp:
     template:
       from: "frm@mailcom"
+      # Instead of from, read the sender address from a Secret or ConfigMap key:
+      # fromRef:
+      #   configMapKeyRef:
+      #     name: "email-connection"
+      #     key: "from"
       fromDisplayName: "from display name"
       replyTo: "to@mail.com"
       replyToDisplayName: "reply to display name"
       envelopeFrom: "envelopeFrom@mail.com"
     connection:
       host: "host"
+      # Instead of host, read the host from a Secret or ConfigMap key:
+      # hostRef:
+      #   secretKeyRef:
+      #     name: "secret-with-email-connection"
+      #     key: "host"
       # Optional. When omitted Keycloak uses 465 with enableSSL and 25 otherwise.
       # port: 465
+      # Instead of port, read the port from a Secret or ConfigMap key:
+      # portRef:
+      #   configMapKeyRef:
+      #     name: "email-connection"
+      #     key: "port"
       enableSSL: true
       authentication:
         password:

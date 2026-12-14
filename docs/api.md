@@ -900,6 +900,8 @@ Smtp is the configuration for email in the realm.
         <td>object</td>
         <td>
           Connection specifies the email connection configuration.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.host) != has(self.hostRef): exactly one of host or hostRef must be set</li><li>!(has(self.port) && has(self.portRef)): port and portRef are mutually exclusive</li>
         </td>
         <td>true</td>
       </tr><tr>
@@ -907,6 +909,8 @@ Smtp is the configuration for email in the realm.
         <td>object</td>
         <td>
           Template specifies the email template configuration.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.from) != has(self.fromRef): exactly one of from or fromRef must be set</li>
         </td>
         <td>true</td>
       </tr></tbody>
@@ -930,13 +934,6 @@ Connection specifies the email connection configuration.
         </tr>
     </thead>
     <tbody><tr>
-        <td><b>host</b></td>
-        <td>string</td>
-        <td>
-          Host specifies the email server host.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
         <td><b><a href="#clusterkeycloakrealmspecsmtpconnectionauthentication">authentication</a></b></td>
         <td>object</td>
         <td>
@@ -958,15 +955,44 @@ Connection specifies the email connection configuration.
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>host</b></td>
+        <td>string</td>
+        <td>
+          Host specifies the email server host.
+Set either host or hostRef.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#clusterkeycloakrealmspecsmtpconnectionhostref">hostRef</a></b></td>
+        <td>object</td>
+        <td>
+          HostRef reads the email server host from a key in a ConfigMap or a Secret.
+Set either host or hostRef. The resolved value is checked against the allowed
+destination hosts like host.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.configMapKeyRef) != has(self.secretKeyRef): exactly one of configMapKeyRef or secretKeyRef must be set</li>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>port</b></td>
         <td>integer</td>
         <td>
           Port specifies the email server port.
-If omitted, Keycloak uses 465 when SSL is enabled and 25 otherwise.
+If neither port nor portRef is set, Keycloak uses 465 when SSL is enabled and 25 otherwise.
 Set it explicitly for STARTTLS submission, typically 587.<br/>
           <br/>
             <i>Minimum</i>: 1<br/>
             <i>Maximum</i>: 65535<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#clusterkeycloakrealmspecsmtpconnectionportref">portRef</a></b></td>
+        <td>object</td>
+        <td>
+          PortRef reads the email server port from a key in a ConfigMap or a Secret.
+The value must be a decimal number from 1 to 65535. Mutually exclusive with port.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.configMapKeyRef) != has(self.secretKeyRef): exactly one of configMapKeyRef or secretKeyRef must be set</li>
         </td>
         <td>false</td>
       </tr></tbody>
@@ -1242,6 +1268,237 @@ More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/nam
 </table>
 
 
+### ClusterKeycloakRealm.spec.smtp.connection.hostRef
+<sup><sup>[↩ Parent](#clusterkeycloakrealmspecsmtpconnection)</sup></sup>
+
+
+
+HostRef reads the email server host from a key in a ConfigMap or a Secret.
+Set either host or hostRef. The resolved value is checked against the allowed
+destination hosts like host.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#clusterkeycloakrealmspecsmtpconnectionhostrefconfigmapkeyref">configMapKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a ConfigMap.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#clusterkeycloakrealmspecsmtpconnectionhostrefsecretkeyref">secretKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a secret.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### ClusterKeycloakRealm.spec.smtp.connection.hostRef.configMapKeyRef
+<sup><sup>[↩ Parent](#clusterkeycloakrealmspecsmtpconnectionhostref)</sup></sup>
+
+
+
+Selects a key of a ConfigMap.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key to select.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### ClusterKeycloakRealm.spec.smtp.connection.hostRef.secretKeyRef
+<sup><sup>[↩ Parent](#clusterkeycloakrealmspecsmtpconnectionhostref)</sup></sup>
+
+
+
+Selects a key of a secret.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key of the secret to select from.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### ClusterKeycloakRealm.spec.smtp.connection.portRef
+<sup><sup>[↩ Parent](#clusterkeycloakrealmspecsmtpconnection)</sup></sup>
+
+
+
+PortRef reads the email server port from a key in a ConfigMap or a Secret.
+The value must be a decimal number from 1 to 65535. Mutually exclusive with port.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#clusterkeycloakrealmspecsmtpconnectionportrefconfigmapkeyref">configMapKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a ConfigMap.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#clusterkeycloakrealmspecsmtpconnectionportrefsecretkeyref">secretKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a secret.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### ClusterKeycloakRealm.spec.smtp.connection.portRef.configMapKeyRef
+<sup><sup>[↩ Parent](#clusterkeycloakrealmspecsmtpconnectionportref)</sup></sup>
+
+
+
+Selects a key of a ConfigMap.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key to select.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### ClusterKeycloakRealm.spec.smtp.connection.portRef.secretKeyRef
+<sup><sup>[↩ Parent](#clusterkeycloakrealmspecsmtpconnectionportref)</sup></sup>
+
+
+
+Selects a key of a secret.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key of the secret to select from.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
 ### ClusterKeycloakRealm.spec.smtp.template
 <sup><sup>[↩ Parent](#clusterkeycloakrealmspecsmtp)</sup></sup>
 
@@ -1259,13 +1516,6 @@ Template specifies the email template configuration.
         </tr>
     </thead>
     <tbody><tr>
-        <td><b>from</b></td>
-        <td>string</td>
-        <td>
-          From specifies the sender email address.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
         <td><b>envelopeFrom</b></td>
         <td>string</td>
         <td>
@@ -1273,10 +1523,28 @@ Template specifies the email template configuration.
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>from</b></td>
+        <td>string</td>
+        <td>
+          From specifies the sender email address.
+Set either from or fromRef.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>fromDisplayName</b></td>
         <td>string</td>
         <td>
           FromDisplayName specifies the sender display for sender email address.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#clusterkeycloakrealmspecsmtptemplatefromref">fromRef</a></b></td>
+        <td>object</td>
+        <td>
+          FromRef reads the sender email address from a key in a ConfigMap or a Secret.
+Set either from or fromRef.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.configMapKeyRef) != has(self.secretKeyRef): exactly one of configMapKeyRef or secretKeyRef must be set</li>
         </td>
         <td>false</td>
       </tr><tr>
@@ -1291,6 +1559,121 @@ Template specifies the email template configuration.
         <td>string</td>
         <td>
           ReplyToDisplayName specifies display name for reply-to email address.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### ClusterKeycloakRealm.spec.smtp.template.fromRef
+<sup><sup>[↩ Parent](#clusterkeycloakrealmspecsmtptemplate)</sup></sup>
+
+
+
+FromRef reads the sender email address from a key in a ConfigMap or a Secret.
+Set either from or fromRef.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#clusterkeycloakrealmspecsmtptemplatefromrefconfigmapkeyref">configMapKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a ConfigMap.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#clusterkeycloakrealmspecsmtptemplatefromrefsecretkeyref">secretKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a secret.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### ClusterKeycloakRealm.spec.smtp.template.fromRef.configMapKeyRef
+<sup><sup>[↩ Parent](#clusterkeycloakrealmspecsmtptemplatefromref)</sup></sup>
+
+
+
+Selects a key of a ConfigMap.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key to select.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### ClusterKeycloakRealm.spec.smtp.template.fromRef.secretKeyRef
+<sup><sup>[↩ Parent](#clusterkeycloakrealmspecsmtptemplatefromref)</sup></sup>
+
+
+
+Selects a key of a secret.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key of the secret to select from.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
         </td>
         <td>false</td>
       </tr></tbody>
@@ -7614,6 +7997,8 @@ Smtp is the configuration for email in the realm.
         <td>object</td>
         <td>
           Connection specifies the email connection configuration.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.host) != has(self.hostRef): exactly one of host or hostRef must be set</li><li>!(has(self.port) && has(self.portRef)): port and portRef are mutually exclusive</li>
         </td>
         <td>true</td>
       </tr><tr>
@@ -7621,6 +8006,8 @@ Smtp is the configuration for email in the realm.
         <td>object</td>
         <td>
           Template specifies the email template configuration.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.from) != has(self.fromRef): exactly one of from or fromRef must be set</li>
         </td>
         <td>true</td>
       </tr></tbody>
@@ -7644,13 +8031,6 @@ Connection specifies the email connection configuration.
         </tr>
     </thead>
     <tbody><tr>
-        <td><b>host</b></td>
-        <td>string</td>
-        <td>
-          Host specifies the email server host.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
         <td><b><a href="#keycloakrealmspecsmtpconnectionauthentication">authentication</a></b></td>
         <td>object</td>
         <td>
@@ -7672,15 +8052,44 @@ Connection specifies the email connection configuration.
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>host</b></td>
+        <td>string</td>
+        <td>
+          Host specifies the email server host.
+Set either host or hostRef.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#keycloakrealmspecsmtpconnectionhostref">hostRef</a></b></td>
+        <td>object</td>
+        <td>
+          HostRef reads the email server host from a key in a ConfigMap or a Secret.
+Set either host or hostRef. The resolved value is checked against the allowed
+destination hosts like host.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.configMapKeyRef) != has(self.secretKeyRef): exactly one of configMapKeyRef or secretKeyRef must be set</li>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>port</b></td>
         <td>integer</td>
         <td>
           Port specifies the email server port.
-If omitted, Keycloak uses 465 when SSL is enabled and 25 otherwise.
+If neither port nor portRef is set, Keycloak uses 465 when SSL is enabled and 25 otherwise.
 Set it explicitly for STARTTLS submission, typically 587.<br/>
           <br/>
             <i>Minimum</i>: 1<br/>
             <i>Maximum</i>: 65535<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#keycloakrealmspecsmtpconnectionportref">portRef</a></b></td>
+        <td>object</td>
+        <td>
+          PortRef reads the email server port from a key in a ConfigMap or a Secret.
+The value must be a decimal number from 1 to 65535. Mutually exclusive with port.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.configMapKeyRef) != has(self.secretKeyRef): exactly one of configMapKeyRef or secretKeyRef must be set</li>
         </td>
         <td>false</td>
       </tr></tbody>
@@ -7956,6 +8365,237 @@ More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/nam
 </table>
 
 
+### KeycloakRealm.spec.smtp.connection.hostRef
+<sup><sup>[↩ Parent](#keycloakrealmspecsmtpconnection)</sup></sup>
+
+
+
+HostRef reads the email server host from a key in a ConfigMap or a Secret.
+Set either host or hostRef. The resolved value is checked against the allowed
+destination hosts like host.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#keycloakrealmspecsmtpconnectionhostrefconfigmapkeyref">configMapKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a ConfigMap.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#keycloakrealmspecsmtpconnectionhostrefsecretkeyref">secretKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a secret.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### KeycloakRealm.spec.smtp.connection.hostRef.configMapKeyRef
+<sup><sup>[↩ Parent](#keycloakrealmspecsmtpconnectionhostref)</sup></sup>
+
+
+
+Selects a key of a ConfigMap.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key to select.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### KeycloakRealm.spec.smtp.connection.hostRef.secretKeyRef
+<sup><sup>[↩ Parent](#keycloakrealmspecsmtpconnectionhostref)</sup></sup>
+
+
+
+Selects a key of a secret.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key of the secret to select from.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### KeycloakRealm.spec.smtp.connection.portRef
+<sup><sup>[↩ Parent](#keycloakrealmspecsmtpconnection)</sup></sup>
+
+
+
+PortRef reads the email server port from a key in a ConfigMap or a Secret.
+The value must be a decimal number from 1 to 65535. Mutually exclusive with port.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#keycloakrealmspecsmtpconnectionportrefconfigmapkeyref">configMapKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a ConfigMap.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#keycloakrealmspecsmtpconnectionportrefsecretkeyref">secretKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a secret.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### KeycloakRealm.spec.smtp.connection.portRef.configMapKeyRef
+<sup><sup>[↩ Parent](#keycloakrealmspecsmtpconnectionportref)</sup></sup>
+
+
+
+Selects a key of a ConfigMap.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key to select.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### KeycloakRealm.spec.smtp.connection.portRef.secretKeyRef
+<sup><sup>[↩ Parent](#keycloakrealmspecsmtpconnectionportref)</sup></sup>
+
+
+
+Selects a key of a secret.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key of the secret to select from.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
 ### KeycloakRealm.spec.smtp.template
 <sup><sup>[↩ Parent](#keycloakrealmspecsmtp)</sup></sup>
 
@@ -7973,13 +8613,6 @@ Template specifies the email template configuration.
         </tr>
     </thead>
     <tbody><tr>
-        <td><b>from</b></td>
-        <td>string</td>
-        <td>
-          From specifies the sender email address.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
         <td><b>envelopeFrom</b></td>
         <td>string</td>
         <td>
@@ -7987,10 +8620,28 @@ Template specifies the email template configuration.
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>from</b></td>
+        <td>string</td>
+        <td>
+          From specifies the sender email address.
+Set either from or fromRef.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>fromDisplayName</b></td>
         <td>string</td>
         <td>
           FromDisplayName specifies the sender display for sender email address.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#keycloakrealmspecsmtptemplatefromref">fromRef</a></b></td>
+        <td>object</td>
+        <td>
+          FromRef reads the sender email address from a key in a ConfigMap or a Secret.
+Set either from or fromRef.<br/>
+          <br/>
+            <i>Validations</i>:<li>has(self.configMapKeyRef) != has(self.secretKeyRef): exactly one of configMapKeyRef or secretKeyRef must be set</li>
         </td>
         <td>false</td>
       </tr><tr>
@@ -8005,6 +8656,121 @@ Template specifies the email template configuration.
         <td>string</td>
         <td>
           ReplyToDisplayName specifies display name for reply-to email address.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### KeycloakRealm.spec.smtp.template.fromRef
+<sup><sup>[↩ Parent](#keycloakrealmspecsmtptemplate)</sup></sup>
+
+
+
+FromRef reads the sender email address from a key in a ConfigMap or a Secret.
+Set either from or fromRef.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b><a href="#keycloakrealmspecsmtptemplatefromrefconfigmapkeyref">configMapKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a ConfigMap.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b><a href="#keycloakrealmspecsmtptemplatefromrefsecretkeyref">secretKeyRef</a></b></td>
+        <td>object</td>
+        <td>
+          Selects a key of a secret.<br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### KeycloakRealm.spec.smtp.template.fromRef.configMapKeyRef
+<sup><sup>[↩ Parent](#keycloakrealmspecsmtptemplatefromref)</sup></sup>
+
+
+
+Selects a key of a ConfigMap.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key to select.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
+        </td>
+        <td>false</td>
+      </tr></tbody>
+</table>
+
+
+### KeycloakRealm.spec.smtp.template.fromRef.secretKeyRef
+<sup><sup>[↩ Parent](#keycloakrealmspecsmtptemplatefromref)</sup></sup>
+
+
+
+Selects a key of a secret.
+
+<table>
+    <thead>
+        <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th>Required</th>
+        </tr>
+    </thead>
+    <tbody><tr>
+        <td><b>key</b></td>
+        <td>string</td>
+        <td>
+          The key of the secret to select from.<br/>
+        </td>
+        <td>true</td>
+      </tr><tr>
+        <td><b>name</b></td>
+        <td>string</td>
+        <td>
+          Name of the referent.
+This field is effectively required, but due to backwards compatibility is
+allowed to be empty. Instances of this type with an empty value here are
+almost certainly wrong.
+More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names<br/>
+          <br/>
+            <i>Default</i>: <br/>
         </td>
         <td>false</td>
       </tr></tbody>

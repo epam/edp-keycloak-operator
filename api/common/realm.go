@@ -179,10 +179,18 @@ type SMTP struct {
 	Connection EmailConnection `json:"connection"`
 }
 
+// +kubebuilder:validation:XValidation:rule="has(self.from) != has(self.fromRef)",message="exactly one of from or fromRef must be set"
 type EmailTemplate struct {
 	// From specifies the sender email address.
-	// +required
-	From string `json:"from"`
+	// Set either from or fromRef.
+	// +optional
+	From string `json:"from,omitempty"`
+
+	// FromRef reads the sender email address from a key in a ConfigMap or a Secret.
+	// Set either from or fromRef.
+	// +optional
+	// +kubebuilder:validation:XValidation:rule="has(self.configMapKeyRef) != has(self.secretKeyRef)",message="exactly one of configMapKeyRef or secretKeyRef must be set"
+	FromRef *SourceRef `json:"fromRef,omitempty"`
 
 	// FromDisplayName specifies the sender display for sender email address.
 	// +optional
@@ -201,18 +209,34 @@ type EmailTemplate struct {
 	EnvelopeFrom string `json:"envelopeFrom,omitempty"`
 }
 
+// +kubebuilder:validation:XValidation:rule="has(self.host) != has(self.hostRef)",message="exactly one of host or hostRef must be set"
+// +kubebuilder:validation:XValidation:rule="!(has(self.port) && has(self.portRef))",message="port and portRef are mutually exclusive"
 type EmailConnection struct {
 	// Host specifies the email server host.
-	// +required
-	Host string `json:"host"`
+	// Set either host or hostRef.
+	// +optional
+	Host string `json:"host,omitempty"`
+
+	// HostRef reads the email server host from a key in a ConfigMap or a Secret.
+	// Set either host or hostRef. The resolved value is checked against the allowed
+	// destination hosts like host.
+	// +optional
+	// +kubebuilder:validation:XValidation:rule="has(self.configMapKeyRef) != has(self.secretKeyRef)",message="exactly one of configMapKeyRef or secretKeyRef must be set"
+	HostRef *SourceRef `json:"hostRef,omitempty"`
 
 	// Port specifies the email server port.
-	// If omitted, Keycloak uses 465 when SSL is enabled and 25 otherwise.
+	// If neither port nor portRef is set, Keycloak uses 465 when SSL is enabled and 25 otherwise.
 	// Set it explicitly for STARTTLS submission, typically 587.
 	// +optional
 	// +kubebuilder:validation:Minimum=1
 	// +kubebuilder:validation:Maximum=65535
 	Port *int `json:"port,omitempty"`
+
+	// PortRef reads the email server port from a key in a ConfigMap or a Secret.
+	// The value must be a decimal number from 1 to 65535. Mutually exclusive with port.
+	// +optional
+	// +kubebuilder:validation:XValidation:rule="has(self.configMapKeyRef) != has(self.secretKeyRef)",message="exactly one of configMapKeyRef or secretKeyRef must be set"
+	PortRef *SourceRef `json:"portRef,omitempty"`
 
 	// EnableSSL specifies if SSL is enabled.
 	EnableSSL bool `json:"enableSSL,omitempty"`
