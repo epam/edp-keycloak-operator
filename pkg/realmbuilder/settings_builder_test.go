@@ -103,6 +103,26 @@ func TestBuildRealmRepresentationFromV1(t *testing.T) {
 			},
 		},
 		{
+			name: "with realm attributes, frontendUrl wins over the same key",
+			realm: &keycloakApi.KeycloakRealm{
+				Spec: keycloakApi.KeycloakRealmSpec{
+					FrontendURL: "https://example.com",
+					Attributes: map[string]string{
+						"allowedProtocolMapperTypesForClientAdministrators": "oidc-audience-mapper",
+						"frontendUrl": "https://ignored.example.com",
+					},
+				},
+			},
+			check: func(t *testing.T, got keycloakapi.RealmRepresentation) {
+				t.Helper()
+				require.NotNil(t, got.Attributes)
+				assert.Equal(t, map[string]string{
+					"allowedProtocolMapperTypesForClientAdministrators": "oidc-audience-mapper",
+					"frontendUrl": "https://example.com",
+				}, *got.Attributes)
+			},
+		},
+		{
 			name: "with browser security headers",
 			realm: &keycloakApi.KeycloakRealm{
 				Spec: keycloakApi.KeycloakRealmSpec{
@@ -374,6 +394,23 @@ func TestBuildRealmRepresentationFromV1(t *testing.T) {
 	}
 }
 
+func TestBuildRealmRepresentationFromV1KeepsSpecAttributes(t *testing.T) {
+	t.Parallel()
+
+	realm := &keycloakApi.KeycloakRealm{
+		Spec: keycloakApi.KeycloakRealmSpec{
+			FrontendURL: "https://example.com",
+			Attributes:  map[string]string{"cibaInterval": "5"},
+		},
+	}
+
+	got := BuildRealmRepresentationFromV1(realm)
+
+	require.NotNil(t, got.Attributes)
+	assert.Equal(t, "https://example.com", (*got.Attributes)["frontendUrl"])
+	assert.Equal(t, map[string]string{"cibaInterval": "5"}, realm.Spec.Attributes)
+}
+
 func TestBuildRealmRepresentationFromV1Alpha1(t *testing.T) {
 	loginTheme := "custom-login"
 
@@ -468,6 +505,21 @@ func TestBuildRealmRepresentationFromV1Alpha1(t *testing.T) {
 				t.Helper()
 				require.NotNil(t, got.Attributes)
 				assert.Equal(t, "https://example.com", (*got.Attributes)["frontendUrl"])
+			},
+		},
+		{
+			name: "with realm attributes",
+			realm: &v1alpha1.ClusterKeycloakRealm{
+				Spec: v1alpha1.ClusterKeycloakRealmSpec{
+					Attributes: map[string]string{
+						"allowedProtocolMapperTypesForClientAdministrators": "oidc-audience-mapper",
+					},
+				},
+			},
+			check: func(t *testing.T, got keycloakapi.RealmRepresentation) {
+				t.Helper()
+				require.NotNil(t, got.Attributes)
+				assert.Equal(t, "oidc-audience-mapper", (*got.Attributes)["allowedProtocolMapperTypesForClientAdministrators"])
 			},
 		},
 		{
@@ -1060,6 +1112,48 @@ func TestApplyRealmSettings(t *testing.T) {
 						DisplayName:          ptr.To("Externally Set"),
 						DisplayNameHtml:      ptr.To("<b>Externally Set</b>"),
 						OrganizationsEnabled: ptr.To(true),
+					}, nil, nil)
+			},
+			wantErr: require.NoError,
+		},
+		{
+			// Attributes set outside the CR (here by Keycloak itself) must survive; only the listed key is written.
+			name: "drift — realm attribute missing, written and foreign attributes kept",
+			overlay: BuildRealmRepresentationFromV1(&keycloakApi.KeycloakRealm{
+				Spec: keycloakApi.KeycloakRealmSpec{
+					RealmName:  "test-realm",
+					Attributes: map[string]string{"allowedProtocolMapperTypesForClientAdministrators": "oidc-audience-mapper"},
+				},
+			}),
+			setupMock: func(m *v2mocks.MockRealmClient) {
+				m.EXPECT().GetRealm(mock.Anything, "test-realm").
+					Return(&keycloakapi.RealmRepresentation{
+						Attributes: &map[string]string{"cibaInterval": "5"},
+					}, nil, nil)
+				m.EXPECT().UpdateRealm(mock.Anything, "test-realm", mock.MatchedBy(func(rep keycloakapi.RealmRepresentation) bool {
+					return rep.Attributes != nil &&
+						(*rep.Attributes)["cibaInterval"] == "5" &&
+						(*rep.Attributes)["allowedProtocolMapperTypesForClientAdministrators"] == "oidc-audience-mapper"
+				})).Return(nil, nil)
+			},
+			wantErr: require.NoError,
+		},
+		{
+			// UpdateRealm is not stubbed: an attribute that already has the wanted value must not cause a write.
+			name: "in sync — realm attribute already set, no write",
+			overlay: BuildRealmRepresentationFromV1(&keycloakApi.KeycloakRealm{
+				Spec: keycloakApi.KeycloakRealmSpec{
+					RealmName:  "test-realm",
+					Attributes: map[string]string{"allowedProtocolMapperTypesForClientAdministrators": "oidc-audience-mapper"},
+				},
+			}),
+			setupMock: func(m *v2mocks.MockRealmClient) {
+				m.EXPECT().GetRealm(mock.Anything, "test-realm").
+					Return(&keycloakapi.RealmRepresentation{
+						Attributes: &map[string]string{
+							"allowedProtocolMapperTypesForClientAdministrators": "oidc-audience-mapper",
+							"cibaInterval": "5",
+						},
 					}, nil, nil)
 			},
 			wantErr: require.NoError,

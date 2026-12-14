@@ -26,6 +26,7 @@ type commonRealmSpec struct {
 	OrganizationsEnabled        *bool
 	FrontendURL                 string
 	BrowserSecurityHeaders      *map[string]string
+	Attributes                  map[string]string
 	PasswordPolicy              string // pre-formatted "type(value) and …" string, empty if none
 	TokenSettings               *common.TokenSettings
 	RealmEventConfig            *common.RealmEventConfig
@@ -146,6 +147,7 @@ func BuildRealmRepresentationFromV1(realm *keycloakApi.KeycloakRealm) keycloakap
 		OrganizationsEnabled:   spec.OrganizationsEnabled,
 		FrontendURL:            spec.FrontendURL,
 		BrowserSecurityHeaders: spec.BrowserSecurityHeaders,
+		Attributes:             spec.Attributes,
 		TokenSettings:          spec.TokenSettings,
 		RealmEventConfig:       spec.RealmEventConfig,
 		Login:                  spec.Login,
@@ -193,6 +195,7 @@ func BuildRealmRepresentationFromV1Alpha1(realm *v1alpha1.ClusterKeycloakRealm) 
 		OrganizationsEnabled:   spec.OrganizationsEnabled,
 		FrontendURL:            spec.FrontendURL,
 		BrowserSecurityHeaders: spec.BrowserSecurityHeaders,
+		Attributes:             spec.Attributes,
 		TokenSettings:          spec.TokenSettings,
 		RealmEventConfig:       spec.RealmEventConfig,
 		Login:                  spec.Login,
@@ -265,9 +268,18 @@ func buildRealmRepresentationFromCommon(spec commonRealmSpec) keycloakapi.RealmR
 		rep.DefaultLocale = spec.DefaultLocale
 	}
 
-	if spec.FrontendURL != "" {
-		attrs := make(map[string]string)
+	if len(spec.Attributes) > 0 {
+		// Clone so that the frontendUrl and adminEventsExpiration keys below never write into the resource spec.
+		attrs := maps.Clone(spec.Attributes)
 		rep.Attributes = &attrs
+	}
+
+	if spec.FrontendURL != "" {
+		if rep.Attributes == nil {
+			attrs := make(map[string]string)
+			rep.Attributes = &attrs
+		}
+
 		(*rep.Attributes)["frontendUrl"] = spec.FrontendURL
 	}
 

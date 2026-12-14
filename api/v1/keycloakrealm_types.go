@@ -114,6 +114,14 @@ type KeycloakRealmSpec struct {
 	// +optional
 	BrowserSecurityHeaders *map[string]string `json:"browserSecurityHeaders,omitempty"`
 
+	// Attributes are realm attributes the operator sets in Keycloak, for example
+	// allowedProtocolMapperTypesForClientAdministrators. Realm attributes not listed here stay as they are.
+	// Removing a key from the map leaves the attribute in Keycloak.
+	// frontendUrl and realmEventConfig.adminEventsExpiration take precedence over the same keys here.
+	// +nullable
+	// +optional
+	Attributes map[string]string `json:"attributes,omitempty"`
+
 	// ID is the ID of the realm.
 	// +nullable
 	// +optional

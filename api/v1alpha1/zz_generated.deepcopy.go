@@ -181,6 +181,13 @@ func (in *ClusterKeycloakRealmSpec) DeepCopyInto(out *ClusterKeycloakRealmSpec) 
 			}
 		}
 	}
+	if in.Attributes != nil {
+		in, out := &in.Attributes, &out.Attributes
+		*out = make(map[string]string, len(*in))
+		for key, val := range *in {
+			(*out)[key] = val
+		}
+	}
 	if in.PasswordPolicies != nil {
 		in, out := &in.PasswordPolicies, &out.PasswordPolicies
 		*out = make([]common.PasswordPolicy, len(*in))
