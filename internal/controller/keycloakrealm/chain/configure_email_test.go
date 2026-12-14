@@ -406,7 +406,7 @@ func TestConfigureRealmEmail_PortOmitted(t *testing.T) {
 		Connection: common.EmailConnection{Host: "smtp-host", EnableSSL: true},
 	}
 
-	inSyncSmtpServer, _, err := convertEmailSpecToMap(context.Background(), emailSpec, "", nil)
+	inSyncSmtpServer, _, err := convertEmailSpecToMap(context.Background(), emailSpec, "smtp-host", "", nil)
 	require.NoError(t, err)
 	require.NotContains(t, inSyncSmtpServer, "port")
 
@@ -461,6 +461,150 @@ func TestConfigureRealmEmail_PortOmitted(t *testing.T) {
 
 			require.NoError(t, err)
 			require.Equal(t, storedHash, gotHash)
+		})
+	}
+}
+
+// Host, port and sender read from a Secret land in the realm, the resolved host passes the
+// destination guard, and the reference versions feed the hash so a changed Secret forces a write.
+func TestConfigureRealmEmail_SourceRefs(t *testing.T) {
+	t.Parallel()
+
+	const namespace = "default"
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, corev1.AddToScheme(scheme))
+
+	secretRef := func(key string) *common.SourceRef {
+		return &common.SourceRef{SecretKeyRef: &common.SecretKeySelector{
+			LocalObjectReference: corev1.LocalObjectReference{Name: "smtp"},
+			Key:                  key,
+		}}
+	}
+
+	emailSpec := &common.SMTP{
+		Template: common.EmailTemplate{FromRef: secretRef("from")},
+		Connection: common.EmailConnection{
+			HostRef:        secretRef("host"),
+			PortRef:        secretRef("port"),
+			EnableStartTLS: true,
+			Authentication: &common.EmailAuthentication{
+				Username: common.SourceRefOrVal{SourceRef: *secretRef("username")},
+				Password: *secretRef("password"),
+			},
+		},
+	}
+
+	newK8sClient := func(t *testing.T, data map[string]string) client.Client {
+		t.Helper()
+
+		secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "smtp", Namespace: namespace}, Data: map[string][]byte{}}
+		for k, v := range data {
+			secret.Data[k] = []byte(v)
+		}
+
+		return fake.NewClientBuilder().WithScheme(scheme).WithObjects(secret).Build()
+	}
+
+	validData := map[string]string{
+		"host":     "smtp.example.com",
+		"port":     " 587\n",
+		"from":     "no-reply@example.com",
+		"username": "user",
+		"password": "pass",
+	}
+
+	withData := func(key, value string) map[string]string {
+		data := maps.Clone(validData)
+		if value == "" {
+			delete(data, key)
+		} else {
+			data[key] = value
+		}
+
+		return data
+	}
+
+	t.Run("references resolved and hashed", func(t *testing.T) {
+		t.Parallel()
+
+		k8sClient := newK8sClient(t, validData)
+
+		secret := corev1.Secret{}
+		require.NoError(t, k8sClient.Get(context.Background(), client.ObjectKey{Namespace: namespace, Name: "smtp"}, &secret))
+
+		wantHash := secretref.ValuesHashSingle(map[string]string{
+			"host":     secretref.SecretKeyVersion(&secret, "host"),
+			"port":     secretref.SecretKeyVersion(&secret, "port"),
+			"from":     secretref.SecretKeyVersion(&secret, "from"),
+			"password": secretref.SecretKeyVersion(&secret, "password"),
+		})
+
+		guard, err := destination.New([]string{"smtp.example.com"}, true)
+		require.NoError(t, err)
+
+		m := v2mocks.NewMockRealmClient(t)
+		m.EXPECT().GetRealm(mock.Anything, "realm").Return(&keycloakapi.RealmRepresentation{}, nil, nil)
+		m.EXPECT().UpdateRealm(mock.Anything, "realm", mock.MatchedBy(func(r keycloakapi.RealmRepresentation) bool {
+			s := *r.SmtpServer
+
+			return s["host"] == "smtp.example.com" && s["port"] == "587" && s["from"] == "no-reply@example.com" &&
+				s["user"] == "user" && s["password"] == "pass" && s["starttls"] == "true"
+		})).Return(nil, nil)
+
+		gotHash, err := ConfigureRealmEmail(context.Background(), RealmEmailParams{
+			RealmName:        "realm",
+			EmailSpec:        emailSpec,
+			SecretsNamespace: namespace,
+			RealmClient:      m,
+			K8sClient:        k8sClient,
+			Guard:            guard,
+		})
+
+		require.NoError(t, err)
+		require.Equal(t, wantHash, gotHash)
+	})
+
+	errorCases := []struct {
+		name    string
+		data    map[string]string
+		guard   []string
+		wantErr string
+	}{
+		{name: "resolved host not allowed", data: validData, guard: []string{"other.example.com"}, wantErr: "spec.smtp.connection.hostRef"},
+		{name: "host key missing", data: withData("host", ""), wantErr: "spec.smtp.connection.hostRef resolves to an empty value"},
+		{name: "from key missing", data: withData("from", ""), wantErr: "spec.smtp.template.fromRef resolves to an empty value"},
+		{name: "port not a number", data: withData("port", "smtp"), wantErr: "portRef must resolve to a port"},
+		{name: "port out of range", data: withData("port", "70000"), wantErr: "portRef must resolve to a port"},
+	}
+
+	for _, tc := range errorCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			guard := destination.AllowAll()
+
+			if tc.guard != nil {
+				var err error
+
+				guard, err = destination.New(tc.guard, true)
+				require.NoError(t, err)
+			}
+
+			// UpdateRealm is intentionally not stubbed: no write may happen.
+			m := v2mocks.NewMockRealmClient(t)
+			m.EXPECT().GetRealm(mock.Anything, "realm").Return(&keycloakapi.RealmRepresentation{}, nil, nil).Maybe()
+
+			_, err := ConfigureRealmEmail(context.Background(), RealmEmailParams{
+				RealmName:        "realm",
+				EmailSpec:        emailSpec,
+				SecretsNamespace: namespace,
+				RealmClient:      m,
+				K8sClient:        newK8sClient(t, tc.data),
+				Guard:            guard,
+			})
+
+			require.ErrorContains(t, err, tc.wantErr)
 		})
 	}
 }

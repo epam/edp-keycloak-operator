@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"strconv"
+	"strings"
 
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -75,9 +76,14 @@ func ConfigureRealmEmail(ctx context.Context, p RealmEmailParams) (string, error
 		return "", nil
 	}
 
+	host, hostVersion, err := resolveSMTPHost(ctx, &p.EmailSpec.Connection, p.SecretsNamespace, p.K8sClient)
+	if err != nil {
+		return "", err
+	}
+
 	// Keycloak, not the operator, dials this host, and it carries the SMTP password.
 	// Checked before the password Secret is resolved below.
-	if err := p.Guard.RequireHost(ctx, "spec.smtp.connection.host", p.EmailSpec.Connection.Host); err != nil {
+	if err = p.Guard.RequireHost(ctx, smtpHostField(&p.EmailSpec.Connection), host); err != nil {
 		return "", err
 	}
 
@@ -90,19 +96,18 @@ func ConfigureRealmEmail(ctx context.Context, p RealmEmailParams) (string, error
 		return "", fmt.Errorf("unable to get realm %v: %w", p.RealmName, keycloakapi.ErrNilRealmRepresentation)
 	}
 
-	emailMap, passwordVersion, err := convertEmailSpecToMap(ctx, p.EmailSpec, p.SecretsNamespace, p.K8sClient)
+	emailMap, versions, err := convertEmailSpecToMap(ctx, p.EmailSpec, host, p.SecretsNamespace, p.K8sClient)
 	if err != nil {
 		return "", err
 	}
 
-	// Rotating the password's k8s Secret bumps no CR generation; the hash of the secret's
-	// version token forces the write instead.
-	passwordVersions := map[string]string{}
-	if p.EmailSpec.Connection.Authentication != nil {
-		passwordVersions["password"] = passwordVersion
+	// Changing a referenced ConfigMap or Secret bumps no CR generation; the hash of the
+	// version tokens forces the write instead.
+	if hostVersion != "" {
+		versions["host"] = hostVersion
 	}
 
-	newHash := secretref.ValuesHashSingle(passwordVersions)
+	newHash := secretref.ValuesHashSingle(versions)
 
 	if !p.ForceWrite && p.StoredHash == newHash && smtpMatchesSpec(current.SmtpServer, emailMap) {
 		return newHash, nil
@@ -138,32 +143,108 @@ func smtpMatchesSpec(existing *map[string]string, desired map[string]string) boo
 	return maputil.ContainsSubset(*existing, want)
 }
 
-// convertEmailSpecToMap resolves emailSpec into the realm SMTP config map. The second return
-// is the password's version token ("" without authentication).
+func smtpHostField(conn *common.EmailConnection) string {
+	if conn.HostRef != nil {
+		return "spec.smtp.connection.hostRef"
+	}
+
+	return "spec.smtp.connection.host"
+}
+
+// resolveSMTPHost returns the SMTP host from host or hostRef, and the version token of the
+// referenced object ("" for a literal host).
+func resolveSMTPHost(
+	ctx context.Context,
+	conn *common.EmailConnection,
+	secretsNamespace string,
+	k8sClient client.Client,
+) (string, string, error) {
+	if conn.HostRef == nil {
+		return conn.Host, "", nil
+	}
+
+	return resolveRequiredSourceRef(ctx, "spec.smtp.connection.hostRef", conn.HostRef, secretsNamespace, k8sClient)
+}
+
+// resolveRequiredSourceRef reads a referenced value and fails when the key is missing or empty,
+// so a half-provisioned Secret does not write an empty value into the realm.
+func resolveRequiredSourceRef(
+	ctx context.Context,
+	field string,
+	ref *common.SourceRef,
+	secretsNamespace string,
+	k8sClient client.Client,
+) (string, string, error) {
+	value, version, err := secretref.GetValueAndVersionFromSourceRef(ctx, ref, secretsNamespace, k8sClient)
+	if err != nil {
+		return "", "", fmt.Errorf("unable to get %s: %w", field, err)
+	}
+
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", "", fmt.Errorf("%s resolves to an empty value", field)
+	}
+
+	return value, version, nil
+}
+
+// convertEmailSpecToMap resolves emailSpec into the realm SMTP config map. host is the value
+// returned by resolveSMTPHost. The second return holds the version tokens of the referenced
+// objects, keyed by setting: "password" whenever authentication is set, "port" and "from" when
+// they come from a reference.
 func convertEmailSpecToMap(
 	ctx context.Context,
 	emailSpec *common.SMTP,
+	host string,
 	secretsNamespace string,
 	k8sClient client.Client,
-) (map[string]string, string, error) {
+) (map[string]string, map[string]string, error) {
+	versions := map[string]string{}
+
+	from := emailSpec.Template.From
+
+	if emailSpec.Template.FromRef != nil {
+		value, version, err := resolveRequiredSourceRef(
+			ctx, "spec.smtp.template.fromRef", emailSpec.Template.FromRef, secretsNamespace, k8sClient)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		from = value
+		versions["from"] = version
+	}
+
 	emailMap := make(map[string]string)
-	emailMap["from"] = emailSpec.Template.From
+	emailMap["from"] = from
 	emailMap["fromDisplayName"] = emailSpec.Template.FromDisplayName
 	emailMap["replyTo"] = emailSpec.Template.ReplyTo
 	emailMap["replyToDisplayName"] = emailSpec.Template.ReplyToDisplayName
 	emailMap["envelopeFrom"] = emailSpec.Template.EnvelopeFrom
-	emailMap["host"] = emailSpec.Connection.Host
+	emailMap["host"] = host
 
 	// Keycloak picks 25 or 465 by SSL mode when port is absent.
-	if emailSpec.Connection.Port != nil {
+	switch {
+	case emailSpec.Connection.PortRef != nil:
+		value, version, err := resolveRequiredSourceRef(
+			ctx, "spec.smtp.connection.portRef", emailSpec.Connection.PortRef, secretsNamespace, k8sClient)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		port, err := strconv.Atoi(value)
+		if err != nil || port < 1 || port > 65535 {
+			return nil, nil, fmt.Errorf("spec.smtp.connection.portRef must resolve to a port from 1 to 65535, got %q", value)
+		}
+
+		emailMap["port"] = strconv.Itoa(port)
+		versions["port"] = version
+	case emailSpec.Connection.Port != nil:
 		emailMap["port"] = strconv.Itoa(*emailSpec.Connection.Port)
 	}
 
 	emailMap["ssl"] = strconv.FormatBool(emailSpec.Connection.EnableSSL)
 	emailMap["starttls"] = strconv.FormatBool(emailSpec.Connection.EnableStartTLS)
 	emailMap["auth"] = strconv.FormatBool(emailSpec.Connection.Authentication != nil)
-
-	passwordVersion := ""
 
 	if emailSpec.Connection.Authentication != nil {
 		username, err := secretref.GetValueFromSourceRefOrVal(
@@ -173,7 +254,7 @@ func convertEmailSpecToMap(
 			k8sClient,
 		)
 		if err != nil {
-			return nil, "", fmt.Errorf("unable to get username: %w", err)
+			return nil, nil, fmt.Errorf("unable to get username: %w", err)
 		}
 
 		emailMap["user"] = username
@@ -185,12 +266,12 @@ func convertEmailSpecToMap(
 			k8sClient,
 		)
 		if err != nil {
-			return nil, "", fmt.Errorf("unable to get password: %w", err)
+			return nil, nil, fmt.Errorf("unable to get password: %w", err)
 		}
 
 		emailMap["password"] = password
-		passwordVersion = version
+		versions["password"] = version
 	}
 
-	return emailMap, passwordVersion, nil
+	return emailMap, versions, nil
 }

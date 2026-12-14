@@ -575,19 +575,121 @@ spec:
                         description: EnableStartTLS specifies if StartTLS is enabled.
                         type: boolean
                       host:
-                        description: Host specifies the email server host.
+                        description: |-
+                          Host specifies the email server host.
+                          Set either host or hostRef.
                         type: string
+                      hostRef:
+                        description: |-
+                          HostRef reads the email server host from a key in a ConfigMap or a Secret.
+                          Set either host or hostRef. The resolved value is checked against the allowed
+                          destination hosts like host.
+                        properties:
+                          configMapKeyRef:
+                            description: Selects a key of a ConfigMap.
+                            properties:
+                              key:
+                                description: The key to select.
+                                type: string
+                              name:
+                                default: ""
+                                description: |-
+                                  Name of the referent.
+                                  This field is effectively required, but due to backwards compatibility is
+                                  allowed to be empty. Instances of this type with an empty value here are
+                                  almost certainly wrong.
+                                  More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                                type: string
+                            required:
+                            - key
+                            type: object
+                            x-kubernetes-map-type: atomic
+                          secretKeyRef:
+                            description: Selects a key of a secret.
+                            properties:
+                              key:
+                                description: The key of the secret to select from.
+                                type: string
+                              name:
+                                default: ""
+                                description: |-
+                                  Name of the referent.
+                                  This field is effectively required, but due to backwards compatibility is
+                                  allowed to be empty. Instances of this type with an empty value here are
+                                  almost certainly wrong.
+                                  More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                                type: string
+                            required:
+                            - key
+                            type: object
+                            x-kubernetes-map-type: atomic
+                        type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of configMapKeyRef or secretKeyRef
+                            must be set
+                          rule: has(self.configMapKeyRef) != has(self.secretKeyRef)
                       port:
                         description: |-
                           Port specifies the email server port.
-                          If omitted, Keycloak uses 465 when SSL is enabled and 25 otherwise.
+                          If neither port nor portRef is set, Keycloak uses 465 when SSL is enabled and 25 otherwise.
                           Set it explicitly for STARTTLS submission, typically 587.
                         maximum: 65535
                         minimum: 1
                         type: integer
-                    required:
-                    - host
+                      portRef:
+                        description: |-
+                          PortRef reads the email server port from a key in a ConfigMap or a Secret.
+                          The value must be a decimal number from 1 to 65535. Mutually exclusive with port.
+                        properties:
+                          configMapKeyRef:
+                            description: Selects a key of a ConfigMap.
+                            properties:
+                              key:
+                                description: The key to select.
+                                type: string
+                              name:
+                                default: ""
+                                description: |-
+                                  Name of the referent.
+                                  This field is effectively required, but due to backwards compatibility is
+                                  allowed to be empty. Instances of this type with an empty value here are
+                                  almost certainly wrong.
+                                  More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                                type: string
+                            required:
+                            - key
+                            type: object
+                            x-kubernetes-map-type: atomic
+                          secretKeyRef:
+                            description: Selects a key of a secret.
+                            properties:
+                              key:
+                                description: The key of the secret to select from.
+                                type: string
+                              name:
+                                default: ""
+                                description: |-
+                                  Name of the referent.
+                                  This field is effectively required, but due to backwards compatibility is
+                                  allowed to be empty. Instances of this type with an empty value here are
+                                  almost certainly wrong.
+                                  More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                                type: string
+                            required:
+                            - key
+                            type: object
+                            x-kubernetes-map-type: atomic
+                        type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of configMapKeyRef or secretKeyRef
+                            must be set
+                          rule: has(self.configMapKeyRef) != has(self.secretKeyRef)
                     type: object
+                    x-kubernetes-validations:
+                    - message: exactly one of host or hostRef must be set
+                      rule: has(self.host) != has(self.hostRef)
+                    - message: port and portRef are mutually exclusive
+                      rule: '!(has(self.port) && has(self.portRef))'
                   template:
                     description: Template specifies the email template configuration.
                     properties:
@@ -596,12 +698,62 @@ spec:
                           .
                         type: string
                       from:
-                        description: From specifies the sender email address.
+                        description: |-
+                          From specifies the sender email address.
+                          Set either from or fromRef.
                         type: string
                       fromDisplayName:
                         description: FromDisplayName specifies the sender display
                           for sender email address.
                         type: string
+                      fromRef:
+                        description: |-
+                          FromRef reads the sender email address from a key in a ConfigMap or a Secret.
+                          Set either from or fromRef.
+                        properties:
+                          configMapKeyRef:
+                            description: Selects a key of a ConfigMap.
+                            properties:
+                              key:
+                                description: The key to select.
+                                type: string
+                              name:
+                                default: ""
+                                description: |-
+                                  Name of the referent.
+                                  This field is effectively required, but due to backwards compatibility is
+                                  allowed to be empty. Instances of this type with an empty value here are
+                                  almost certainly wrong.
+                                  More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                                type: string
+                            required:
+                            - key
+                            type: object
+                            x-kubernetes-map-type: atomic
+                          secretKeyRef:
+                            description: Selects a key of a secret.
+                            properties:
+                              key:
+                                description: The key of the secret to select from.
+                                type: string
+                              name:
+                                default: ""
+                                description: |-
+                                  Name of the referent.
+                                  This field is effectively required, but due to backwards compatibility is
+                                  allowed to be empty. Instances of this type with an empty value here are
+                                  almost certainly wrong.
+                                  More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                                type: string
+                            required:
+                            - key
+                            type: object
+                            x-kubernetes-map-type: atomic
+                        type: object
+                        x-kubernetes-validations:
+                        - message: exactly one of configMapKeyRef or secretKeyRef
+                            must be set
+                          rule: has(self.configMapKeyRef) != has(self.secretKeyRef)
                       replyTo:
                         description: ReplyTo specifies the reply-to email address.
                         type: string
@@ -609,9 +761,10 @@ spec:
                         description: ReplyToDisplayName specifies display name for
                           reply-to email address.
                         type: string
-                    required:
-                    - from
                     type: object
+                    x-kubernetes-validations:
+                    - message: exactly one of from or fromRef must be set
+                      rule: has(self.from) != has(self.fromRef)
                 required:
                 - connection
                 - template
