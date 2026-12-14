@@ -10,9 +10,10 @@ A resource that has no Keycloak object yet finds one by name, within the scope o
 
 - By default, deleting a resource deletes its Keycloak object, also one that existed before the resource. This is not a guarantee; examples where the object stays:
   - A preserved resource leaves its object.
+  - A paused resource leaves its object.
   - The `master` realm is never deleted, by KeycloakRealm or ClusterKeycloakRealm.
   - A KeycloakClient, a KeycloakRealmGroup or a top-level KeycloakAuthFlow whose status holds no Keycloak ID deletes nothing.
-- Adoption overwrites the object with the spec. For KeycloakClient and KeycloakRealmIdentityProvider an omitted plain boolean flag, such as `public`, `bearerOnly` or `trustEmail`, is written as `false`; an optional flag such as `hideOnLogin` is not sent when omitted. Copy the Keycloak values into the resource before adoption.
+- Adoption overwrites the object with the spec. For KeycloakClient and KeycloakRealmIdentityProvider an omitted plain boolean flag, such as `public`, `bearerOnly` or `trustEmail`, is written as `false`; an optional flag such as `hideOnLogin` is not sent when omitted. Copy the Keycloak values into the resource before adoption. A create-only resource adopts the object without overwriting it.
 - An author who can create a resource can adopt a Keycloak object that its lookup finds in a realm the resource may use.
 - Guards against two resources that adopt one object:
   - At reconcile: KeycloakRealmGroup and KeycloakRealmComponent refuse an object that another resource of their kind manages.

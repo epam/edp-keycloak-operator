@@ -31,6 +31,7 @@ import (
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
 	v2mocks "github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi/mocks"
 	"github.com/epam/edp-keycloak-operator/pkg/destination"
+	"github.com/epam/edp-keycloak-operator/pkg/objectmeta"
 )
 
 func TestReconcileKeycloakRealmUser_migrateAttributes(t *testing.T) {
@@ -575,4 +576,64 @@ func TestReconcile_ConditionOnlyStatusChangeIsPersisted(t *testing.T) {
 	cond := meta.FindStatusCondition(got.Status.Conditions, chain.ConditionPasswordSynced)
 	require.NotNil(t, cond)
 	assert.Equal(t, int64(2), cond.ObservedGeneration)
+}
+
+func TestReconcile_PausedMakesNoKeycloakCall(t *testing.T) {
+	t.Parallel()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, keycloakApi.AddToScheme(scheme))
+
+	key := client.ObjectKey{Namespace: "default", Name: "user"}
+	now := metav1.Now()
+
+	tests := []struct {
+		name     string
+		deleting bool
+	}{
+		{name: "reconcile keeps status"},
+		{name: "deletion only removes the finalizer", deleting: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			user := &keycloakApi.KeycloakRealmUser{
+				ObjectMeta: metav1.ObjectMeta{
+					Namespace:   key.Namespace,
+					Name:        key.Name,
+					Annotations: map[string]string{objectmeta.ManagementModeAnnotation: string(objectmeta.ModePaused)},
+					Finalizers:  []string{finalizerName},
+				},
+				Spec:   keycloakApi.KeycloakRealmUserSpec{Username: "user", KeepResource: true},
+				Status: keycloakApi.KeycloakRealmUserStatus{Value: "previous"},
+			}
+			if tt.deleting {
+				user.DeletionTimestamp = &now
+			}
+
+			cl := fake.NewClientBuilder().WithScheme(scheme).
+				WithStatusSubresource(&keycloakApi.KeycloakRealmUser{}).WithObjects(user).Build()
+
+			// No helper expectation: any Keycloak access fails the test.
+			res, err := NewReconcile(cl, helpermock.NewMockControllerHelper(t)).
+				Reconcile(ctrl.LoggerInto(t.Context(), logr.Discard()), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			assert.Zero(t, res.RequeueAfter)
+
+			got := &keycloakApi.KeycloakRealmUser{}
+			err = cl.Get(t.Context(), key, got)
+
+			if tt.deleting {
+				assert.True(t, k8sErrors.IsNotFound(err), "object should be gone after its last finalizer was removed")
+
+				return
+			}
+
+			require.NoError(t, err)
+			assert.Equal(t, "previous", got.Status.Value)
+			assert.Contains(t, got.Finalizers, finalizerName)
+		})
+	}
 }

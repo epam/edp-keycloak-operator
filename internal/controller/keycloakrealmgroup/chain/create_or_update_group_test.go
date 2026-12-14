@@ -1241,3 +1241,28 @@ func TestCreateOrUpdateGroup_Serve_NameHitGetByIDError(t *testing.T) {
 	assert.ErrorContains(t, err, "unable to get group")
 	assert.Empty(t, groupCtx.GroupID)
 }
+
+func TestCreateOrUpdateGroup_Serve_CreateOnlyKeepsExisting(t *testing.T) {
+	mockGroups := mocks.NewMockGroupsClient(t)
+
+	kClient := &keycloakapi.KeycloakClient{Groups: mockGroups}
+	groupCtx := &GroupContext{RealmName: testRealmName, GroupID: "group-id-123", CreateOnly: true}
+
+	group := &keycloakApi.KeycloakRealmGroup{}
+	group.Spec.Name = testGroupName
+	group.Spec.Attributes = map[string][]string{"owner": {"declared"}}
+
+	mockGroups.EXPECT().GetGroup(
+		context.Background(), testRealmName, "group-id-123",
+	).Return(&keycloakapi.GroupRepresentation{
+		Id:         ptr.To("group-id-123"),
+		Name:       ptr.To(testGroupName),
+		Attributes: &map[string][]string{"owner": {"changed-by-app"}},
+	}, nil, nil)
+
+	h := NewCreateOrUpdateGroup(newFakeK8sClient(t))
+	err := h.Serve(context.Background(), group, kClient, groupCtx)
+	require.NoError(t, err)
+	assert.Equal(t, "group-id-123", groupCtx.GroupID)
+	assert.True(t, groupCtx.SkipRemaining)
+}

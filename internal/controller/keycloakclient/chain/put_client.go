@@ -50,6 +50,19 @@ func NewPutClient(kClient *keycloakapi.KeycloakClient, k8sClient client.Client, 
 }
 
 func (h *PutClient) Serve(ctx context.Context, keycloakClient *keycloakApi.KeycloakClient, realmName string, clientCtx *ClientContext) error {
+	if clientCtx.CreateOnly {
+		existed, err := h.adoptExisting(ctx, keycloakClient, realmName, clientCtx)
+		if err != nil {
+			h.setFailureCondition(ctx, keycloakClient, fmt.Sprintf("Failed to sync client: %s", err.Error()))
+
+			return err
+		}
+
+		if existed {
+			return nil
+		}
+	}
+
 	id, err := h.putKeycloakClient(ctx, keycloakClient, realmName)
 	if err != nil {
 		h.setFailureCondition(ctx, keycloakClient, fmt.Sprintf("Failed to sync client: %s", err.Error()))
@@ -63,6 +76,32 @@ func (h *PutClient) Serve(ctx context.Context, keycloakClient *keycloakApi.Keycl
 	h.setSuccessCondition(ctx, keycloakClient, "Client synchronized with Keycloak")
 
 	return nil
+}
+
+// adoptExisting records the id of an existing client in create-only mode without any update.
+// It runs before the secret lookup, so no client secret is generated for an adopted client.
+func (h *PutClient) adoptExisting(
+	ctx context.Context,
+	keycloakClient *keycloakApi.KeycloakClient,
+	realmName string,
+	clientCtx *ClientContext,
+) (bool, error) {
+	existing, _, err := h.kClient.Clients.GetClientByClientID(ctx, realmName, keycloakClient.Spec.ClientId)
+	if err != nil && !keycloakapi.IsNotFound(err) {
+		return false, fmt.Errorf("unable to check client id: %w", err)
+	}
+
+	if existing == nil || existing.Id == nil {
+		return false, nil
+	}
+
+	keycloakClient.Status.ClientID = *existing.Id
+	clientCtx.ClientUUID = *existing.Id
+	clientCtx.SkipRemaining = true
+
+	h.setSuccessCondition(ctx, keycloakClient, "Client exists in Keycloak; mode create-only keeps it unchanged")
+
+	return true, nil
 }
 
 func (h *PutClient) setFailureCondition(ctx context.Context, keycloakClient *keycloakApi.KeycloakClient, message string) {

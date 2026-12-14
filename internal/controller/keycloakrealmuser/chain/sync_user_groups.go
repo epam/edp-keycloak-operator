@@ -53,7 +53,7 @@ func (h *SyncUserGroups) Serve(
 
 	desiredGroupNames := *user.Spec.Groups
 
-	if len(desiredGroupNames) == 0 && user.IsReconciliationStrategyAddOnly() {
+	if len(desiredGroupNames) == 0 && userCtx.addOnly(user) {
 		log.Info("No groups specified (add-only), skipping")
 		return nil
 	}
@@ -127,7 +127,7 @@ func (h *SyncUserGroups) Serve(
 		}
 	}
 
-	if user.IsReconciliationStrategyAddOnly() {
+	if userCtx.addOnly(user) {
 		log.Info("User groups synced successfully (add-only)")
 		return nil
 	}

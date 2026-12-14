@@ -42,6 +42,20 @@ func (h *CreateOrUpdateRole) Serve(
 	attrs := spec.Attributes
 	desc := spec.Description
 
+	if existingRole != nil && roleCtx.CreateOnly {
+		existingID, err := keycloakapi.RequireRealmRoleWithID(existingRole, realmName, spec.Name)
+		if err != nil {
+			return fmt.Errorf("realm role is not addressable: %w", err)
+		}
+
+		roleCtx.RoleID = *existingID.Id
+		roleCtx.SkipRemaining = true
+
+		log.Info("Realm role exists, mode create-only leaves it unchanged")
+
+		return nil
+	}
+
 	if existingRole == nil {
 		if _, err = rolesClient.CreateRealmRole(ctx, realmName, keycloakapi.RoleRepresentation{
 			Name:        &spec.Name,

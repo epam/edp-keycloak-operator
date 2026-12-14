@@ -116,6 +116,25 @@ func (r *ReconcileKeycloakRealmGroup) Reconcile(ctx context.Context, request rec
 
 // tryReconcile returns deleted when the object is deleting and the operator has no cleanup left.
 func (r *ReconcileKeycloakRealmGroup) tryReconcile(ctx context.Context, keycloakRealmGroup *keycloakApi.KeycloakRealmGroup) (deleted bool, err error) {
+	mode, err := objectmeta.GetMode(keycloakRealmGroup)
+	if err != nil {
+		return false, err
+	}
+
+	if mode == objectmeta.ModePaused {
+		ctrl.LoggerFrom(ctx).Info("Mode is paused, leaving the Keycloak group alone")
+
+		if keycloakRealmGroup.GetDeletionTimestamp() != nil {
+			if err := r.helper.TryRemoveFinalizer(ctx, keycloakRealmGroup, keyCloakRealmGroupOperatorFinalizerName); err != nil {
+				return false, fmt.Errorf("unable to remove finalizer: %w", err)
+			}
+
+			return true, nil
+		}
+
+		return false, nil
+	}
+
 	// TODO: Move this validation to a validating webhook when webhook is configured.
 	// Validate that SubGroups and ParentGroup are not used together.
 	if len(keycloakRealmGroup.Spec.SubGroups) > 0 && keycloakRealmGroup.Spec.ParentGroup != nil {
@@ -169,6 +188,7 @@ func (r *ReconcileKeycloakRealmGroup) tryReconcile(ctx context.Context, keycloak
 		RealmName:     realmName,
 		ParentGroupID: parentGroupID,
 		GroupID:       keycloakRealmGroup.Status.ID,
+		CreateOnly:    mode == objectmeta.ModeCreateOnly,
 	}
 
 	if err := chain.MakeChain(r.client).Serve(ctx, keycloakRealmGroup, kClient, groupCtx); err != nil {

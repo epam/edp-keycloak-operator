@@ -41,6 +41,10 @@ func (h *VerifyUserAttributes) Serve(
 	realmName string,
 	userCtx *UserContext,
 ) error {
+	if userCtx.keepExisting() {
+		return nil
+	}
+
 	expected := expectedAttributes(user.Spec.AttributesV2)
 	if len(expected) == 0 {
 		return nil

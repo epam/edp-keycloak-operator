@@ -80,3 +80,22 @@ func TestChain_Serve_MiddleHandlerError(t *testing.T) {
 	assert.True(t, h1.called)
 	assert.False(t, h3.called)
 }
+
+func TestChain_Serve_SkipRemainingStopsChain(t *testing.T) {
+	h2 := &mockHandler{}
+
+	ch := &Chain{}
+	ch.Use(&skippingHandler{}, h2)
+
+	err := ch.Serve(context.Background(), &keycloakApi.KeycloakRealmRole{}, "test-realm", &RoleContext{})
+	require.NoError(t, err)
+	assert.False(t, h2.called)
+}
+
+type skippingHandler struct{}
+
+func (skippingHandler) Serve(_ context.Context, _ *keycloakApi.KeycloakRealmRole, _ string, roleCtx *RoleContext) error {
+	roleCtx.SkipRemaining = true
+
+	return nil
+}

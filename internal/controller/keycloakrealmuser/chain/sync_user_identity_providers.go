@@ -35,7 +35,7 @@ func (h *SyncUserIdentityProviders) Serve(
 
 	providers := *user.Spec.IdentityProviders
 
-	if len(providers) == 0 && user.IsReconciliationStrategyAddOnly() {
+	if len(providers) == 0 && userCtx.addOnly(user) {
 		log.Info("No identity providers specified (add-only), skipping")
 		return nil
 	}
@@ -84,7 +84,7 @@ func (h *SyncUserIdentityProviders) Serve(
 		}
 	}
 
-	if user.IsReconciliationStrategyAddOnly() {
+	if userCtx.addOnly(user) {
 		log.Info("User identity providers synced successfully (add-only)")
 		return nil
 	}
