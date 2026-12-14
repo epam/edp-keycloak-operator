@@ -1481,7 +1481,7 @@ func TestUsersClient_ExecuteActionsEmail(t *testing.T) {
 
 	// ExecuteActionsEmail requires SMTP to be configured. Without it Keycloak returns an error.
 	// We verify the API call is accepted; a 500 due to missing SMTP config is expected.
-	_, err := c.Users.ExecuteActionsEmail(ctx, realmName, userID, []string{"UPDATE_PASSWORD"})
+	_, err := c.Users.ExecuteActionsEmail(ctx, realmName, userID, []string{"UPDATE_PASSWORD"}, nil)
 	// Either no error (SMTP configured) or a server error (SMTP not configured) is acceptable.
 	if err != nil {
 		require.True(t, keycloakapi.IsServerError(err), "expected server error when SMTP is not configured, got: %v", err)

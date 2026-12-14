@@ -44,6 +44,55 @@ spec:
           spec:
             description: KeycloakRealmUserSpec defines the desired state of KeycloakRealmUser.
             properties:
+              actionsEmail:
+                description: |-
+                  ActionsEmail asks Keycloak to send the user the e-mail "execute actions" (for example,
+                  verify the e-mail address and set a password). The operator sends the e-mail once per
+                  requestId: it sends it when spec.actionsEmail.requestId differs from
+                  status.actionsEmail.requestId. Change the requestId to send the e-mail again.
+                  The user needs an e-mail address and the realm needs an SMTP server.
+                properties:
+                  actions:
+                    description: |-
+                      Actions is the list of required actions the e-mail asks the user to perform,
+                      for example VERIFY_EMAIL, UPDATE_PASSWORD, UPDATE_PROFILE or CONFIGURE_TOTP.
+                    example:
+                    - VERIFY_EMAIL
+                    - UPDATE_PASSWORD
+                    items:
+                      type: string
+                    minItems: 1
+                    type: array
+                  clientId:
+                    description: |-
+                      ClientID is the client to which Keycloak redirects the user after the actions.
+                      Required when redirectUri is set.
+                    type: string
+                  lifespan:
+                    description: |-
+                      Lifespan is the number of seconds the link in the e-mail stays valid.
+                      When omitted, Keycloak uses the lifespan configured in the realm (12 hours by default).
+                    example: 259200
+                    format: int32
+                    minimum: 1
+                    type: integer
+                  redirectUri:
+                    description: |-
+                      RedirectURI is the address to which Keycloak redirects the user after the actions.
+                      It must be a valid redirect URI of the client in clientId.
+                    type: string
+                  requestId:
+                    description: RequestID identifies the request. A new value sends
+                      the e-mail again.
+                    minLength: 1
+                    type: string
+                required:
+                - actions
+                - requestId
+                type: object
+                x-kubernetes-validations:
+                - message: clientId is required when redirectUri is set
+                  rule: '!has(self.redirectUri) || has(self.clientId)'
               attributes:
                 additionalProperties:
                   type: string
@@ -238,6 +287,26 @@ spec:
           status:
             description: KeycloakRealmUserStatus defines the observed state of KeycloakRealmUser.
             properties:
+              actionsEmail:
+                description: ActionsEmail reports the last request for the e-mail
+                  "execute actions" from spec.actionsEmail.
+                properties:
+                  message:
+                    description: |-
+                      Message describes the result of the last attempt. When sending failed, it contains the
+                      error from Keycloak, and the operator retries with back-off.
+                    type: string
+                  requestId:
+                    description: |-
+                      RequestID is the requestId of the last e-mail that Keycloak accepted.
+                      When it equals spec.actionsEmail.requestId, the e-mail of the current request was sent.
+                    type: string
+                  sentAt:
+                    description: SentAt is the time at which Keycloak accepted the
+                      e-mail of requestId.
+                    format: date-time
+                    type: string
+                type: object
               conditions:
                 description: Conditions represent the latest available observations
                   of an object's state.
@@ -312,6 +381,14 @@ spec:
                   plus the Secret UID and resourceVersion for a non-temporary password.
                   It contains no secret-derived data.
                   Empty when the password comes from spec.password or no password was written from passwordSecret.
+                type: string
+              userId:
+                description: |-
+                  UserID is the ID of the Keycloak user that the operator created or took over.
+                  When the user with this ID no longer exists, someone deleted it in Keycloak. The operator then does not
+                  create the user again. It sets the condition UserDeletedInKeycloak and stops, until spec.actionsEmail asks
+                  for a new e-mail (a requestId that differs from status.actionsEmail.requestId); that request creates the
+                  user again and sends the e-mail. Deleting this resource and creating it again has the same effect.
                 type: string
               value:
                 type: string

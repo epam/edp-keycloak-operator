@@ -19,6 +19,7 @@ type (
 	FederatedIdentityRepresentation = generated.FederatedIdentityRepresentation
 	UserSessionRepresentation       = generated.UserSessionRepresentation
 	GetUsersParams                  = generated.GetAdminRealmsRealmUsersParams
+	ExecuteActionsEmailParams       = generated.PutAdminRealmsRealmUsersUserIdExecuteActionsEmailParams
 )
 
 type usersClient struct {
@@ -619,9 +620,10 @@ func (c *usersClient) ExecuteActionsEmail(
 	ctx context.Context,
 	realm, userID string,
 	actions []string,
+	params *ExecuteActionsEmailParams,
 ) (*Response, error) {
 	res, err := c.client.PutAdminRealmsRealmUsersUserIdExecuteActionsEmailWithResponse(
-		ctx, realm, userID, nil, actions)
+		ctx, realm, userID, params, actions)
 	if err != nil {
 		return nil, err
 	}
