@@ -854,8 +854,8 @@ func (_c *MockUsersClient_DeleteUserRealmRoles_Call) RunAndReturn(run func(ctx c
 }
 
 // ExecuteActionsEmail provides a mock function for the type MockUsersClient
-func (_mock *MockUsersClient) ExecuteActionsEmail(ctx context.Context, realm string, userID string, actions []string) (*keycloakapi.Response, error) {
-	ret := _mock.Called(ctx, realm, userID, actions)
+func (_mock *MockUsersClient) ExecuteActionsEmail(ctx context.Context, realm string, userID string, actions []string, params *keycloakapi.ExecuteActionsEmailParams) (*keycloakapi.Response, error) {
+	ret := _mock.Called(ctx, realm, userID, actions, params)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ExecuteActionsEmail")
@@ -863,18 +863,18 @@ func (_mock *MockUsersClient) ExecuteActionsEmail(ctx context.Context, realm str
 
 	var r0 *keycloakapi.Response
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, []string) (*keycloakapi.Response, error)); ok {
-		return returnFunc(ctx, realm, userID, actions)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, []string, *keycloakapi.ExecuteActionsEmailParams) (*keycloakapi.Response, error)); ok {
+		return returnFunc(ctx, realm, userID, actions, params)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, []string) *keycloakapi.Response); ok {
-		r0 = returnFunc(ctx, realm, userID, actions)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string, []string, *keycloakapi.ExecuteActionsEmailParams) *keycloakapi.Response); ok {
+		r0 = returnFunc(ctx, realm, userID, actions, params)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*keycloakapi.Response)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, []string) error); ok {
-		r1 = returnFunc(ctx, realm, userID, actions)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string, []string, *keycloakapi.ExecuteActionsEmailParams) error); ok {
+		r1 = returnFunc(ctx, realm, userID, actions, params)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -891,11 +891,12 @@ type MockUsersClient_ExecuteActionsEmail_Call struct {
 //   - realm string
 //   - userID string
 //   - actions []string
-func (_e *MockUsersClient_Expecter) ExecuteActionsEmail(ctx any, realm any, userID any, actions any) *MockUsersClient_ExecuteActionsEmail_Call {
-	return &MockUsersClient_ExecuteActionsEmail_Call{Call: _e.mock.On("ExecuteActionsEmail", ctx, realm, userID, actions)}
+//   - params *keycloakapi.ExecuteActionsEmailParams
+func (_e *MockUsersClient_Expecter) ExecuteActionsEmail(ctx any, realm any, userID any, actions any, params any) *MockUsersClient_ExecuteActionsEmail_Call {
+	return &MockUsersClient_ExecuteActionsEmail_Call{Call: _e.mock.On("ExecuteActionsEmail", ctx, realm, userID, actions, params)}
 }
 
-func (_c *MockUsersClient_ExecuteActionsEmail_Call) Run(run func(ctx context.Context, realm string, userID string, actions []string)) *MockUsersClient_ExecuteActionsEmail_Call {
+func (_c *MockUsersClient_ExecuteActionsEmail_Call) Run(run func(ctx context.Context, realm string, userID string, actions []string, params *keycloakapi.ExecuteActionsEmailParams)) *MockUsersClient_ExecuteActionsEmail_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -913,11 +914,16 @@ func (_c *MockUsersClient_ExecuteActionsEmail_Call) Run(run func(ctx context.Con
 		if args[3] != nil {
 			arg3 = args[3].([]string)
 		}
+		var arg4 *keycloakapi.ExecuteActionsEmailParams
+		if args[4] != nil {
+			arg4 = args[4].(*keycloakapi.ExecuteActionsEmailParams)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
+			arg4,
 		)
 	})
 	return _c
@@ -928,7 +934,7 @@ func (_c *MockUsersClient_ExecuteActionsEmail_Call) Return(response *keycloakapi
 	return _c
 }
 
-func (_c *MockUsersClient_ExecuteActionsEmail_Call) RunAndReturn(run func(ctx context.Context, realm string, userID string, actions []string) (*keycloakapi.Response, error)) *MockUsersClient_ExecuteActionsEmail_Call {
+func (_c *MockUsersClient_ExecuteActionsEmail_Call) RunAndReturn(run func(ctx context.Context, realm string, userID string, actions []string, params *keycloakapi.ExecuteActionsEmailParams) (*keycloakapi.Response, error)) *MockUsersClient_ExecuteActionsEmail_Call {
 	_c.Call.Return(run)
 	return _c
 }
