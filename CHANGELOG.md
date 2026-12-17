@@ -1,6 +1,94 @@
 <a name="unreleased"></a>
 ## [Unreleased]
 
+### Routine
+- **release:** Update current development version
+
+
+<a name="v1.37.0"></a>
+## [v1.37.0] - 2026-12-17
+### Features
+- **api:** add realm authentication flow binding fields
+- **api:** add allowedNamespaces to ClusterKeycloak and ClusterKeycloakRealm
+- **helper:** restrict cluster kinds to allowedNamespaces
+- **keycloakapi:** add removal of client default and optional scopes
+- **keycloakclient:** keep exactly the listed client scopes
+- **keycloakrealm:** bind authentication flows after user profile and email
+- **keycloakrealm:** bind the realm's other authentication flows
+- **webhook:** reject references to cluster kinds from namespaces not allowed
+
+### Bug Fixes
+- Retry signature and Rekor lookups in the release workflow
+- report Secret read failures as Secret errors
+- **deps:** bump golang.org/x/net from 0.58.0 to 0.62.0
+- **keycloakauthflow:** refuse to delete a flow bound by a realm binding
+- **keycloakclient:** skip unchanged protocol mapper updates ([#513](https://github.com/epam/edp-keycloak-operator/issues/513))
+- **keycloakclient:** keep unlisted redirectUris and webOrigins under addOnly
+- **keycloakclient:** treat unset protocolMappers as unmanaged
+- **keycloakclient:** keep unlisted role composites under addOnly
+- **keycloakclientscope:** treat unset protocolMappers as unmanaged
+- **keycloakrealm:** compare user profile role and scope lists as sets
+- **keycloakrealm:** stop rewriting the user profile when attributes omit a list
+- **keycloakrealmrole:** skip the role update when Keycloak matches the spec
+- **keycloakrealmuser:** leave omitted email, firstName and lastName unmanaged
+- **keycloakrealmuser:** keep unlisted identity provider links under addOnly
+- **keycloakrealmuser:** leave omitted requiredUserActions unmanaged
+- **manager:** read Secrets and ConfigMaps without the informer cache
+- **rbac:** grant only get on ConfigMaps and get, create on Secrets
+
+### Code Refactoring
+- **helper:** return the realm name with the realmRef Keycloak client
+
+### Testing
+- **manager:** prove Secret and ConfigMap reads bypass the cache
+- **testutils:** stamp the nudge annotation with a merge patch
+
+### Routine
+- align agent instructions and commit message rules
+- Cache CI tools by version
+- **claude:** report lane item cost by billing class, Lead included
+- **claude:** run the lane image helper line exactly as printed
+- **claude:** close lane sandbox gaps found in a full run
+- **claude:** run the lane in the sandbox from any checkout
+- **claude:** probe lane teardown targets, add msgcheck and rebase --check
+- **deps:** bump go.opentelemetry.io/otel/sdk from 1.45.0 to 1.47.0
+- **deps:** bump go.opentelemetry.io/otel/trace from 1.45.0 to 1.47.0
+- **golang:** Bump Go to 1.27.3
+- **keycloakapi:** pin the client spec to Keycloak 26.8.2 ([#513](https://github.com/epam/edp-keycloak-operator/issues/513))
+- **release:** Update current development version
+
+### Documentation
+- warn that reconciliationStrategy full deletes unlisted client roles ([#516](https://github.com/epam/edp-keycloak-operator/issues/516))
+- note protocol mapper write skipping for 1.37 ([#513](https://github.com/epam/edp-keycloak-operator/issues/513))
+- document the client scope list change for 1.37
+- note the addOnly list behaviour change for 1.37
+- add upgrade note for composites removed under addOnly
+- add glossary, ADRs and agent skills config
+- document name-based adoption and the post-upgrade realm audit
+- document allowedNamespaces and the 1.37 upgrade
+- **keycloakrealmuser:** describe what reconciliationStrategy addOnly updates
+
+### BREAKING CHANGE:
+
+list requiredUserActions to manage them; an omitted list no longer removes actions.
+
+omitting email, firstName or lastName no longer clears them; set "" to clear.
+
+omitting protocolMappers no longer removes protocol mappers; write [] to
+remove all. Helm drops []: pass --set-json. KeycloakClientScopeSpec.ProtocolMappers is
+*[]ProtocolMapper.
+
+in full mode, a set list unlinks every scope of that type it does not name,
+including realm defaults such as profile, email and roles, and service_account of a
+service-account client. Add them to the list before the upgrade. A stored [] unlinks every scope
+of that type. A name in both lists stops the reconcile of the client until it is removed from one
+
+omitting protocolMappers no longer removes protocol mappers; write [] to
+remove all. Helm drops []: pass --set-json.
+
+list every namespace that references a ClusterKeycloak or ClusterKeycloakRealm, or set ["*"];
+a set list must name the operator namespace when resources there reference the object.
+
 
 <a name="v1.36.0"></a>
 ## [v1.36.0] - 2026-11-02
@@ -272,6 +360,7 @@ Helm drops []: pass --set-json, and do not guard the value with {{ if }}.
 - Update current development version ([#269](https://github.com/epam/edp-keycloak-operator/issues/269))
 - Publish Operator to stable and alpha channels ([#263](https://github.com/epam/edp-keycloak-operator/issues/263))
 - Update current development version ([#263](https://github.com/epam/edp-keycloak-operator/issues/263))
+- **ci:** fix release action to make sure changelog available ([#280](https://github.com/epam/edp-keycloak-operator/issues/280))
 - **ci:** update GitHub Actions workflows and testing infrastructure ([#280](https://github.com/epam/edp-keycloak-operator/issues/280))
 - **ci:** update codecov configuration ([#269](https://github.com/epam/edp-keycloak-operator/issues/269))
 - **ci:** align codecov configuration and enhance README badges ([#269](https://github.com/epam/edp-keycloak-operator/issues/269))
@@ -593,7 +682,8 @@ Users can disable webhooks by setting \`enableWebhooks: false\` in Helm values.
 <a name="v1.17.0"></a>
 ## [v1.17.0] - 2023-08-17
 
-[Unreleased]: https://github.com/epam/edp-keycloak-operator/compare/v1.36.0...HEAD
+[Unreleased]: https://github.com/epam/edp-keycloak-operator/compare/v1.37.0...HEAD
+[v1.37.0]: https://github.com/epam/edp-keycloak-operator/compare/v1.36.0...v1.37.0
 [v1.36.0]: https://github.com/epam/edp-keycloak-operator/compare/v1.35.0...v1.36.0
 [v1.35.0]: https://github.com/epam/edp-keycloak-operator/compare/v1.34.0...v1.35.0
 [v1.34.0]: https://github.com/epam/edp-keycloak-operator/compare/v1.33.0...v1.34.0
