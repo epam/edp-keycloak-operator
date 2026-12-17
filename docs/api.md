@@ -116,6 +116,16 @@ The allowedNamespaces of the ClusterKeycloak is not checked for these references
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>attributes</b></td>
+        <td>map[string]string</td>
+        <td>
+          Attributes are realm attributes the operator sets in Keycloak, for example
+allowedProtocolMapperTypesForClientAdministrators. Realm attributes not listed here stay as they are.
+Removing a key from the map leaves the attribute in Keycloak.
+frontendUrl and realmEventConfig.adminEventsExpiration take precedence over the same keys here.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b><a href="#clusterkeycloakrealmspecauthenticationflows">authenticationFlows</a></b></td>
         <td>object</td>
         <td>
@@ -6799,6 +6809,16 @@ The master realm is never deleted from Keycloak; removing its custom resource on
             <i>Validations</i>:<li>self == oldSelf: Value is immutable</li>
         </td>
         <td>true</td>
+      </tr><tr>
+        <td><b>attributes</b></td>
+        <td>map[string]string</td>
+        <td>
+          Attributes are realm attributes the operator sets in Keycloak, for example
+allowedProtocolMapperTypesForClientAdministrators. Realm attributes not listed here stay as they are.
+Removing a key from the map leaves the attribute in Keycloak.
+frontendUrl and realmEventConfig.adminEventsExpiration take precedence over the same keys here.<br/>
+        </td>
+        <td>false</td>
       </tr><tr>
         <td><b>browserFlow</b></td>
         <td>string</td>

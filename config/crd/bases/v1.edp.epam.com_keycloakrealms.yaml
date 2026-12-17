@@ -56,6 +56,16 @@ spec:
           spec:
             description: KeycloakRealmSpec defines the desired state of KeycloakRealm.
             properties:
+              attributes:
+                additionalProperties:
+                  type: string
+                description: |-
+                  Attributes are realm attributes the operator sets in Keycloak, for example
+                  allowedProtocolMapperTypesForClientAdministrators. Realm attributes not listed here stay as they are.
+                  Removing a key from the map leaves the attribute in Keycloak.
+                  frontendUrl and realmEventConfig.adminEventsExpiration take precedence over the same keys here.
+                nullable: true
+                type: object
               browserFlow:
                 description: |-
                   BrowserFlow is the alias of the top-level flow bound as the realm's browser flow.
