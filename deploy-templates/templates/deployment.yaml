@@ -54,12 +54,19 @@ spec:
           env:
             - name: WATCH_NAMESPACE
               {{- if .Values.clusterReconciliationEnabled }}
-              value: ""
+              value: {{ join "," (.Values.watchNamespaces | default list) | quote }}
               {{- else }}
+              {{- if .Values.watchNamespaces }}
+              {{- fail "watchNamespaces requires clusterReconciliationEnabled" }}
+              {{- end }}
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.namespace
               {{- end }}
+            {{- if not (kindIs "invalid" .Values.reconcileClusterResources) }}
+            - name: RECONCILE_CLUSTER_RESOURCES
+              value: {{ .Values.reconcileClusterResources | quote }}
+            {{- end }}
             - name: OPERATOR_NAMESPACE
               valueFrom:
                 fieldRef:

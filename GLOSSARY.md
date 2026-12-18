@@ -37,7 +37,7 @@ A resource that uses a cluster object from a namespace that is not allowed, or u
 _Avoid_: rejected resource, failed resource
 
 **Namespaced install**:
-An operator that watches one namespace. It denies every use of a cluster object, whatever its allowed namespaces.
+An operator whose `WATCH_NAMESPACE` lists namespace names only, with cluster resource reconciliation off. It denies every use of a cluster object, whatever its allowed namespaces. A `WATCH_NAMESPACE` with patterns or exclusions is not a namespaced install.
 _Avoid_: single-namespace mode, restricted operator
 
 **Secret reference**:
