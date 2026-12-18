@@ -20,6 +20,7 @@ import (
 	"github.com/epam/edp-keycloak-operator/internal/controller/helper"
 	"github.com/epam/edp-keycloak-operator/internal/controller/keycloakrealmrole/chain"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
+	"github.com/epam/edp-keycloak-operator/pkg/objectmeta"
 )
 
 const keyCloakRealmRoleOperatorFinalizerName = "keycloak.realmrole.operator.finalizer.name"
@@ -73,6 +74,7 @@ func isSpecUpdated(e event.UpdateEvent) bool {
 	}
 
 	return !reflect.DeepEqual(oo.Spec, no.Spec) ||
+		objectmeta.ModeChanged(oo, no) ||
 		(oo.GetDeletionTimestamp().IsZero() && !no.GetDeletionTimestamp().IsZero())
 }
 
@@ -134,6 +136,15 @@ func (r *ReconcileKeycloakRealmRole) Reconcile(ctx context.Context, request reco
 
 // tryReconcile returns the Keycloak role ID, and deleted when the object is deleting and the operator has no cleanup left.
 func (r *ReconcileKeycloakRealmRole) tryReconcile(ctx context.Context, keycloakRealmRole *keycloakApi.KeycloakRealmRole) (roleID string, deleted bool, err error) {
+	mode, err := objectmeta.GetMode(keycloakRealmRole)
+	if err != nil {
+		return "", false, err
+	}
+
+	if mode == objectmeta.ModePaused {
+		return r.skipPaused(ctx, keycloakRealmRole)
+	}
+
 	err = r.helper.SetRealmOwnerRef(ctx, keycloakRealmRole)
 	if err != nil {
 		return "", false, fmt.Errorf("unable to set realm owner ref: %w", err)
@@ -176,10 +187,25 @@ func (r *ReconcileKeycloakRealmRole) tryReconcile(ctx context.Context, keycloakR
 		}
 	}
 
-	roleCtx := &chain.RoleContext{}
+	roleCtx := &chain.RoleContext{CreateOnly: mode == objectmeta.ModeCreateOnly}
 	if err := chain.MakeChain(kClient).Serve(ctx, keycloakRealmRole, realmName, roleCtx); err != nil {
 		return "", false, fmt.Errorf("error during realm role chain: %w", err)
 	}
 
 	return roleCtx.RoleID, false, nil
+}
+
+// skipPaused leaves Keycloak alone. A paused resource that is deleted only loses its finalizer.
+func (r *ReconcileKeycloakRealmRole) skipPaused(ctx context.Context, keycloakRealmRole *keycloakApi.KeycloakRealmRole) (roleID string, deleted bool, err error) {
+	ctrl.LoggerFrom(ctx).Info("Mode is paused, leaving the Keycloak role alone")
+
+	if keycloakRealmRole.GetDeletionTimestamp() != nil {
+		if err := r.helper.TryRemoveFinalizer(ctx, keycloakRealmRole, keyCloakRealmRoleOperatorFinalizerName); err != nil {
+			return "", false, fmt.Errorf("unable to remove finalizer: %w", err)
+		}
+
+		return "", true, nil
+	}
+
+	return keycloakRealmRole.Status.ID, false, nil
 }

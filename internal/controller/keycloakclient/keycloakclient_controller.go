@@ -20,6 +20,7 @@ import (
 	"github.com/epam/edp-keycloak-operator/internal/controller/helper"
 	"github.com/epam/edp-keycloak-operator/internal/controller/keycloakclient/chain"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
+	"github.com/epam/edp-keycloak-operator/pkg/objectmeta"
 	"github.com/epam/edp-keycloak-operator/pkg/secretref"
 )
 
@@ -85,6 +86,15 @@ func (r *ReconcileKeycloakClient) Reconcile(ctx context.Context, request reconci
 		}
 
 		return reconcile.Result{}, fmt.Errorf("failed to get KeycloakClient: %w", err)
+	}
+
+	mode, err := objectmeta.GetMode(instance)
+	if err != nil {
+		return r.handleError(ctx, instance, err)
+	}
+
+	if mode == objectmeta.ModePaused {
+		return r.handlePaused(ctx, instance)
 	}
 
 	kClient, realmName, stop, err := r.initializeReconciliation(ctx, instance)
@@ -157,6 +167,24 @@ func (r *ReconcileKeycloakClient) handleError(ctx context.Context, instance *key
 	}
 
 	return reconcile.Result{RequeueAfter: requeueAfter}, nil
+}
+
+// handlePaused makes no Keycloak call. On deletion it only removes the finalizer.
+func (r *ReconcileKeycloakClient) handlePaused(ctx context.Context, instance *keycloakApi.KeycloakClient) (reconcile.Result, error) {
+	ctrl.LoggerFrom(ctx).Info("Mode is paused, leaving the Keycloak client alone")
+
+	if instance.GetDeletionTimestamp() == nil || !controllerutil.ContainsFinalizer(instance, keyCloakClientOperatorFinalizerName) {
+		return reconcile.Result{}, nil
+	}
+
+	original := instance.DeepCopy()
+	controllerutil.RemoveFinalizer(instance, keyCloakClientOperatorFinalizerName)
+
+	if err := helper.PatchObject(ctx, r.client, original, instance); err != nil {
+		return reconcile.Result{}, fmt.Errorf("failed to remove finalizer of paused keycloak client: %w", err)
+	}
+
+	return reconcile.Result{}, nil
 }
 
 func (r *ReconcileKeycloakClient) handleDeletion(ctx context.Context, instance *keycloakApi.KeycloakClient, kClient *keycloakapi.KeycloakClient, realmName string) error {

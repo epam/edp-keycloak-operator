@@ -14,6 +14,12 @@ import (
 type RoleContext struct {
 	// RoleID is the Keycloak role ID, set by CreateOrUpdateRole handler.
 	RoleID string
+
+	// CreateOnly is set for the mode create-only: an existing role is not changed.
+	CreateOnly bool
+
+	// SkipRemaining stops the chain after the current handler, set when create-only found an existing role.
+	SkipRemaining bool
 }
 
 type RealmRoleHandler interface {
@@ -51,6 +57,12 @@ func (ch *Chain) Serve(
 			log.Info("KeycloakRealmRole chain finished with error")
 
 			return fmt.Errorf("failed to serve handler: %w", err)
+		}
+
+		if roleCtx.SkipRemaining {
+			log.Info("Realm role exists and mode is create-only, skipping the remaining handlers")
+
+			break
 		}
 	}
 

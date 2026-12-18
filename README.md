@@ -141,6 +141,34 @@ To prevent the operator from deleting resources from Keycloak, add the `edp.epam
        kind: Keycloak
    ```
 
+#### Limiting what the operator changes in Keycloak
+
+By default, the operator enforces the declared state: it creates the Keycloak object, overwrites it with the spec on every reconcile and deletes it with the resource. The `edp.epam.com/management-mode` annotation limits this for KeycloakClient, KeycloakRealmRole, KeycloakRealmGroup and KeycloakRealmUser resources. It accepts two values:
+
+- `create-only`: the operator creates the Keycloak object when it is missing and records its ID in the status, but never changes an existing object.
+  - An existing client, role or group is not updated at all. An existing client also gets no new client secret.
+  - An existing user keeps its profile, password and attributes. Roles, groups and identity provider links are only added, never removed, as with `reconciliationStrategy: addOnly`.
+  - Deleting the resource still deletes the Keycloak object. Add the `edp.epam.com/preserve-resources-on-deletion: "true"` annotation to keep it.
+- `paused`: the operator makes no Keycloak call. It neither creates, changes nor deletes the object, and the status stays as it is. Deleting a paused resource only removes the finalizer and leaves the Keycloak object in Keycloak.
+
+Any other value is a reconcile error, so a typo never falls back to enforcing the spec. Adding, changing or removing the annotation triggers a reconcile.
+
+Use `create-only` when an application or an administrator owns the object after its first creation, for example to seed a client or user once. Use `paused` to stop the operator from touching an object for a while, for example during a manual change or a restore in Keycloak.
+
+   ```yaml
+   apiVersion: v1.edp.epam.com/v1
+   kind: KeycloakClient
+   metadata:
+    name: keycloakclient-sample
+    annotations:
+      edp.epam.com/management-mode: create-only
+   spec:
+    clientId: client-sample
+    realmRef:
+       name: keycloakrealm-sample
+       kind: KeycloakRealm
+   ```
+
 #### Resources deletion
 
 To avoid resources getting stuck during deletion, it is important to delete them in the correct order:

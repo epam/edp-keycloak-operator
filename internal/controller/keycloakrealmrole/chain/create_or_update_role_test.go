@@ -419,3 +419,51 @@ func TestCreateOrUpdateRole_Serve_UpdateError(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "failed to update realm role")
 }
+
+func TestCreateOrUpdateRole_Serve_CreateOnlyKeepsExisting(t *testing.T) {
+	mockRoles := mocks.NewMockRolesClient(t)
+	kClient := &keycloakapi.KeycloakClient{Roles: mockRoles}
+	roleCtx := &RoleContext{CreateOnly: true}
+
+	role := &keycloakApi.KeycloakRealmRole{}
+	role.Spec.Name = testRoleName
+	role.Spec.Description = "Declared description"
+
+	mockRoles.EXPECT().GetRealmRole(
+		context.Background(), "test-realm", testRoleName,
+	).Return(&keycloakapi.RoleRepresentation{
+		Id:          ptr.To("role-id-123"),
+		Name:        ptr.To(testRoleName),
+		Description: ptr.To("Changed by the app"),
+	}, nil, nil)
+
+	h := NewCreateOrUpdateRole(kClient)
+	err := h.Serve(context.Background(), role, "test-realm", roleCtx)
+	require.NoError(t, err)
+	assert.Equal(t, "role-id-123", roleCtx.RoleID)
+	assert.True(t, roleCtx.SkipRemaining)
+	mockRoles.AssertNotCalled(t, "UpdateRealmRole", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
+}
+
+func TestCreateOrUpdateRole_Serve_CreateOnlyCreatesMissing(t *testing.T) {
+	mockRoles := mocks.NewMockRolesClient(t)
+	kClient := &keycloakapi.KeycloakClient{Roles: mockRoles}
+	roleCtx := &RoleContext{CreateOnly: true}
+
+	role := &keycloakApi.KeycloakRealmRole{}
+	role.Spec.Name = testRoleName
+
+	mockRoles.EXPECT().GetRealmRole(
+		context.Background(), "test-realm", testRoleName,
+	).Return(nil, nil, keycloakapi.ErrNotFound).Once()
+	mockRoles.EXPECT().CreateRealmRole(context.Background(), "test-realm", mock.Anything).Return(nil, nil)
+	mockRoles.EXPECT().GetRealmRole(
+		context.Background(), "test-realm", testRoleName,
+	).Return(&keycloakapi.RoleRepresentation{Id: ptr.To("role-id-new"), Name: ptr.To(testRoleName)}, nil, nil).Once()
+
+	h := NewCreateOrUpdateRole(kClient)
+	err := h.Serve(context.Background(), role, "test-realm", roleCtx)
+	require.NoError(t, err)
+	assert.Equal(t, "role-id-new", roleCtx.RoleID)
+	assert.False(t, roleCtx.SkipRemaining)
+}

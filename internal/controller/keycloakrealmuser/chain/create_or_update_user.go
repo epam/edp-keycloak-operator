@@ -74,6 +74,15 @@ func (h *CreateOrUpdateUser) Serve(
 		return nil
 	}
 
+	if userCtx.CreateOnly {
+		userCtx.UserID = *existing.Id
+		userCtx.Existed = true
+
+		log.Info("User exists and mode is create-only, leaving it unchanged", "userID", *existing.Id)
+
+		return nil
+	}
+
 	// User exists — update
 	existing.Username = &userSpec.Username
 

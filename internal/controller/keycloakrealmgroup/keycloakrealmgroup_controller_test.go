@@ -27,6 +27,7 @@ import (
 	helpermock "github.com/epam/edp-keycloak-operator/internal/controller/helper/mocks"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
 	v2mocks "github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi/mocks"
+	"github.com/epam/edp-keycloak-operator/pkg/objectmeta"
 )
 
 func TestReconcileKeycloakRealmGroup_Reconcile(t *testing.T) {
@@ -331,4 +332,63 @@ func TestReconcileKeycloakRealmGroup_Reconcile(t *testing.T) {
 			assert.Equal(t, prevStatus.ID, got.Status.ID)
 		})
 	}
+}
+
+func TestReconcileKeycloakRealmGroup_ReconcilePaused(t *testing.T) {
+	t.Parallel()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, keycloakApi.AddToScheme(scheme))
+
+	newGroup := func(annotation string) *keycloakApi.KeycloakRealmGroup {
+		return &keycloakApi.KeycloakRealmGroup{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:        "group",
+				Namespace:   "default",
+				Annotations: map[string]string{objectmeta.ManagementModeAnnotation: annotation},
+			},
+			Spec:   keycloakApi.KeycloakRealmGroupSpec{Name: "group"},
+			Status: keycloakApi.KeycloakRealmGroupStatus{ID: "group-id"},
+		}
+	}
+
+	t.Run("paused makes no Keycloak call", func(t *testing.T) {
+		t.Parallel()
+
+		cl := fake.NewClientBuilder().WithScheme(scheme).
+			WithStatusSubresource(&keycloakApi.KeycloakRealmGroup{}).WithObjects(newGroup("paused")).Build()
+		h := helpermock.NewMockControllerHelper(t)
+
+		_, err := NewReconcileKeycloakRealmGroup(cl, h).Reconcile(
+			ctrl.LoggerInto(t.Context(), logr.Discard()),
+			ctrl.Request{NamespacedName: client.ObjectKey{Name: "group", Namespace: "default"}},
+		)
+		require.NoError(t, err)
+
+		var got keycloakApi.KeycloakRealmGroup
+
+		require.NoError(t, cl.Get(t.Context(), client.ObjectKey{Name: "group", Namespace: "default"}, &got))
+		assert.Equal(t, "group-id", got.Status.ID)
+		assert.Equal(t, common.StatusOK, got.Status.Value)
+	})
+
+	t.Run("unknown mode is an error without Keycloak call", func(t *testing.T) {
+		t.Parallel()
+
+		cl := fake.NewClientBuilder().WithScheme(scheme).
+			WithStatusSubresource(&keycloakApi.KeycloakRealmGroup{}).WithObjects(newGroup("pause")).Build()
+		h := helpermock.NewMockControllerHelper(t)
+		h.EXPECT().SetFailureCount(mock.Anything).Return(time.Minute)
+
+		_, err := NewReconcileKeycloakRealmGroup(cl, h).Reconcile(
+			ctrl.LoggerInto(t.Context(), logr.Discard()),
+			ctrl.Request{NamespacedName: client.ObjectKey{Name: "group", Namespace: "default"}},
+		)
+		require.NoError(t, err)
+
+		var got keycloakApi.KeycloakRealmGroup
+
+		require.NoError(t, cl.Get(t.Context(), client.ObjectKey{Name: "group", Namespace: "default"}, &got))
+		assert.Contains(t, got.Status.Value, objectmeta.ManagementModeAnnotation)
+	})
 }

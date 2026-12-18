@@ -15,6 +15,7 @@ import (
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
 	"github.com/epam/edp-keycloak-operator/pkg/destination"
+	"github.com/epam/edp-keycloak-operator/pkg/objectmeta"
 	"github.com/epam/edp-keycloak-operator/pkg/secretref"
 )
 
@@ -107,4 +108,51 @@ func TestMakeChain(t *testing.T) {
 	require.Len(t, c.handlers, 12)
 	require.IsType(t, &ServiceAccount{}, c.handlers[5])
 	require.IsType(t, &ScopeMappings{}, c.handlers[6])
+}
+
+type skippingHandler struct {
+	called bool
+}
+
+func (h *skippingHandler) Serve(_ context.Context, _ *keycloakApi.KeycloakClient, _ string, clientCtx *ClientContext) error {
+	h.called = true
+	clientCtx.SkipRemaining = true
+
+	return nil
+}
+
+type createOnlyRecorder struct {
+	createOnly bool
+}
+
+func (h *createOnlyRecorder) Serve(_ context.Context, _ *keycloakApi.KeycloakClient, _ string, clientCtx *ClientContext) error {
+	h.createOnly = clientCtx.CreateOnly
+
+	return nil
+}
+
+func TestChain_Serve_CreateOnly(t *testing.T) {
+	ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
+
+	t.Run("SkipRemaining stops the chain", func(t *testing.T) {
+		first, second := &skippingHandler{}, &testHandler{}
+		ch := &Chain{}
+		ch.Use(first, second)
+
+		require.NoError(t, ch.Serve(ctx, &keycloakApi.KeycloakClient{}, "realm"))
+		require.True(t, first.called)
+		require.False(t, second.called)
+	})
+
+	t.Run("annotation sets CreateOnly", func(t *testing.T) {
+		rec := &createOnlyRecorder{}
+		ch := &Chain{}
+		ch.Use(rec)
+
+		kc := &keycloakApi.KeycloakClient{}
+		kc.Annotations = map[string]string{objectmeta.ManagementModeAnnotation: string(objectmeta.ModeCreateOnly)}
+
+		require.NoError(t, ch.Serve(ctx, kc, "realm"))
+		require.True(t, rec.createOnly)
+	})
 }

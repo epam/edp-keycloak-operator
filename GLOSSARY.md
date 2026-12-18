@@ -90,6 +90,14 @@ _Avoid_: sentinel, redacted value, `**********`
 A resource with `edp.epam.com/preserve-resources-on-deletion: "true"`. Deleting it leaves its Keycloak object in Keycloak.
 _Avoid_: orphaned resource, detached resource
 
+**Create-only resource**:
+A KeycloakClient, KeycloakRealmRole, KeycloakRealmGroup or KeycloakRealmUser with `edp.epam.com/management-mode: create-only`. The operator creates its missing Keycloak object but never changes an existing one; a user's roles, groups and identity provider links are only added.
+_Avoid_: seed resource, one-shot resource
+
+**Paused resource**:
+A KeycloakClient, KeycloakRealmRole, KeycloakRealmGroup or KeycloakRealmUser with `edp.epam.com/management-mode: paused`. The operator makes no Keycloak call for it; deleting it leaves its Keycloak object in Keycloak.
+_Avoid_: suspended resource, frozen resource
+
 ## Reconcile
 
 **Facet**:

@@ -28,7 +28,7 @@ func (h *SyncUserRoles) Serve(
 	log := ctrl.LoggerFrom(ctx)
 	log.Info("Syncing user roles")
 
-	addOnly := user.IsReconciliationStrategyAddOnly()
+	addOnly := userCtx.addOnly(user)
 
 	if err := h.syncRealmRoles(ctx, realmName, userCtx.UserID, user.Spec.Roles, addOnly); err != nil {
 		return fmt.Errorf("unable to sync user realm roles: %w", err)

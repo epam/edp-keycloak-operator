@@ -22,6 +22,12 @@ type GroupContext struct {
 
 	// RealmName is the Keycloak realm name.
 	RealmName string
+
+	// CreateOnly is set for the mode create-only: an existing group is not changed.
+	CreateOnly bool
+
+	// SkipRemaining stops the chain after the current handler, set when create-only found an existing group.
+	SkipRemaining bool
 }
 
 // RealmGroupHandler defines the interface for chain handlers.
@@ -61,6 +67,12 @@ func (ch *Chain) Serve(
 			log.Info("KeycloakRealmGroup chain finished with error")
 
 			return fmt.Errorf("failed to serve handler: %w", err)
+		}
+
+		if groupCtx.SkipRemaining {
+			log.Info("Group exists and mode is create-only, skipping the remaining handlers")
+
+			break
 		}
 	}
 

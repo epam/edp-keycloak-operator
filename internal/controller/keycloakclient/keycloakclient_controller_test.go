@@ -29,6 +29,7 @@ import (
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
 	keycloakapimocks "github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi/mocks"
 	"github.com/epam/edp-keycloak-operator/pkg/destination"
+	"github.com/epam/edp-keycloak-operator/pkg/objectmeta"
 	"github.com/epam/edp-keycloak-operator/pkg/secretref"
 )
 
@@ -412,4 +413,64 @@ func TestReconcile_DeletingRealmGoneWithOwnerRefEnabled(t *testing.T) {
 
 	err = cl.Get(ctx, key, &keycloakApi.KeycloakClient{})
 	require.True(t, k8sErrors.IsNotFound(err), "client must be released, got: %v", err)
+}
+
+func TestReconcile_PausedMakesNoKeycloakCall(t *testing.T) {
+	t.Parallel()
+
+	scheme := runtime.NewScheme()
+	require.NoError(t, keycloakApi.AddToScheme(scheme))
+
+	key := client.ObjectKey{Namespace: "default", Name: "client"}
+	now := metav1.Now()
+
+	tests := []struct {
+		name          string
+		deleting      bool
+		wantFinalizer bool
+	}{
+		{name: "reconcile is skipped", wantFinalizer: true},
+		{name: "deletion only removes the finalizer", deleting: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			kc := &keycloakApi.KeycloakClient{
+				ObjectMeta: metav1.ObjectMeta{
+					Namespace:   key.Namespace,
+					Name:        key.Name,
+					Annotations: map[string]string{objectmeta.ManagementModeAnnotation: string(objectmeta.ModePaused)},
+					Finalizers:  []string{keyCloakClientOperatorFinalizerName},
+				},
+				Spec: keycloakApi.KeycloakClientSpec{ClientId: "client"},
+			}
+			if tt.deleting {
+				kc.DeletionTimestamp = &now
+			}
+
+			cl := fake.NewClientBuilder().WithScheme(scheme).
+				WithStatusSubresource(&keycloakApi.KeycloakClient{}).WithObjects(kc).Build()
+
+			// No helper expectation: any Keycloak access fails the test.
+			r := NewReconcileKeycloakClient(cl, helpermock.NewMockControllerHelper(t), nil)
+
+			res, err := r.Reconcile(ctrl.LoggerInto(t.Context(), logr.Discard()), ctrl.Request{NamespacedName: key})
+			require.NoError(t, err)
+			assert.Zero(t, res.RequeueAfter)
+
+			got := &keycloakApi.KeycloakClient{}
+			err = cl.Get(t.Context(), key, got)
+
+			if tt.wantFinalizer {
+				require.NoError(t, err)
+				assert.Contains(t, got.Finalizers, keyCloakClientOperatorFinalizerName)
+
+				return
+			}
+
+			assert.True(t, k8sErrors.IsNotFound(err), "object should be gone after its last finalizer was removed")
+		})
+	}
 }

@@ -146,6 +146,14 @@ func (h *CreateOrUpdateGroup) Serve(
 	} else {
 		groupCtx.GroupID = existingGroupID
 
+		if groupCtx.CreateOnly {
+			groupCtx.SkipRemaining = true
+
+			log.Info("Group exists, mode create-only leaves it unchanged", "groupID", groupCtx.GroupID)
+
+			return nil
+		}
+
 		if groupMatchesSpec(existingGroup, spec) {
 			return nil
 		}

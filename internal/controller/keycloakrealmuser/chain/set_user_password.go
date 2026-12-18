@@ -90,6 +90,12 @@ func (h *SetUserPassword) Serve(
 		return nil
 	}
 
+	if userCtx.keepExisting() {
+		log.Info("User existed and mode is create-only, skipping password sync")
+
+		return nil
+	}
+
 	adoptLegacyTemporary(ctx, user, realmName, userCtx.UserID)
 
 	pwdResult, err := h.getPassword(ctx, user, realmName, userCtx.UserID)

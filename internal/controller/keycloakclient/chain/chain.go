@@ -9,6 +9,7 @@ import (
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
+	"github.com/epam/edp-keycloak-operator/pkg/objectmeta"
 	"github.com/epam/edp-keycloak-operator/pkg/secretref"
 )
 
@@ -16,6 +17,12 @@ import (
 type ClientContext struct {
 	// ClientUUID is the Keycloak client UUID, set by PutClient handler.
 	ClientUUID string
+
+	// CreateOnly is set by the edp.epam.com/management-mode annotation: an existing client is left unchanged.
+	CreateOnly bool
+
+	// SkipRemaining stops the chain after the current handler.
+	SkipRemaining bool
 }
 
 type ClientHandler interface {
@@ -44,7 +51,7 @@ func (ch *Chain) Serve(
 
 	log.Info("Starting KeycloakClient chain")
 
-	clientCtx := &ClientContext{}
+	clientCtx := &ClientContext{CreateOnly: objectmeta.IsCreateOnly(keycloakClient)}
 
 	for i := 0; i < len(ch.handlers); i++ {
 		h := ch.handlers[i]
@@ -54,6 +61,12 @@ func (ch *Chain) Serve(
 			log.Info("KeycloakClient chain finished with error")
 
 			return fmt.Errorf("failed to serve handler: %w", err)
+		}
+
+		if clientCtx.SkipRemaining {
+			log.Info("Client exists and mode is create-only, skipping the remaining handlers")
+
+			break
 		}
 	}
 

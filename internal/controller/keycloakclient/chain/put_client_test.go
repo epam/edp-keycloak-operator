@@ -2375,3 +2375,69 @@ func TestPutClient_Serve_SecretCreateErrorIsStable(t *testing.T) {
 	require.NotEqual(t, captured[0], captured[1])
 	require.Equal(t, 1, statusWrites)
 }
+
+func TestPutClient_Serve_CreateOnlyKeepsExisting(t *testing.T) {
+	s := runtime.NewScheme()
+	require.NoError(t, keycloakApi.AddToScheme(s))
+	require.NoError(t, corev1.AddToScheme(s))
+
+	kc := &keycloakApi.KeycloakClient{
+		ObjectMeta: metav1.ObjectMeta{Name: testClientName, Namespace: testClientNamespace},
+		// No secret: an enforce reconcile would generate one; create-only must not.
+		Spec: keycloakApi.KeycloakClientSpec{ClientId: testClientID, Description: "declared"},
+	}
+	cl := fake.NewClientBuilder().WithScheme(s).WithStatusSubresource(&keycloakApi.KeycloakClient{}).WithObjects(kc).Build()
+
+	clientsMock := keycloakapiMocks.NewMockClientsClient(t)
+	clientsMock.On("GetClientByClientID", testifymock.Anything, "realm", testClientID).
+		Return(&keycloakapi.ClientRepresentation{
+			Id:          ptr.To("uuid-1"),
+			ClientId:    ptr.To(testClientID),
+			Description: ptr.To("changed by the app"),
+		}, (*keycloakapi.Response)(nil), nil).Once()
+
+	// secretRef nil and no UpdateClient expectation: both would fail the test.
+	h := NewPutClient(&keycloakapi.KeycloakClient{Clients: clientsMock}, cl, nil)
+	clientCtx := &ClientContext{CreateOnly: true}
+
+	ctx := ctrl.LoggerInto(context.Background(), logr.Discard())
+	require.NoError(t, h.Serve(ctx, kc, "realm", clientCtx))
+	require.Equal(t, "uuid-1", kc.Status.ClientID)
+	require.Equal(t, "uuid-1", clientCtx.ClientUUID)
+	require.True(t, clientCtx.SkipRemaining)
+	require.Empty(t, kc.Spec.Secret)
+
+	var secrets corev1.SecretList
+
+	require.NoError(t, cl.List(ctx, &secrets))
+	require.Empty(t, secrets.Items)
+}
+
+func TestPutClient_Serve_CreateOnlyCreatesMissing(t *testing.T) {
+	s := runtime.NewScheme()
+	require.NoError(t, keycloakApi.AddToScheme(s))
+	require.NoError(t, corev1.AddToScheme(s))
+
+	kc := &keycloakApi.KeycloakClient{
+		ObjectMeta: metav1.ObjectMeta{Name: testClientName, Namespace: testClientNamespace},
+		Spec:       keycloakApi.KeycloakClientSpec{ClientId: testClientID, Public: true},
+	}
+	cl := fake.NewClientBuilder().WithScheme(s).WithStatusSubresource(&keycloakApi.KeycloakClient{}).WithObjects(kc).Build()
+
+	clientsMock := keycloakapiMocks.NewMockClientsClient(t)
+	clientsMock.On("GetClientByClientID", testifymock.Anything, "realm", testClientID).
+		Return((*keycloakapi.ClientRepresentation)(nil), (*keycloakapi.Response)(nil), keycloakapi.ErrNotFound).Twice()
+	clientsMock.On("CreateClient", testifymock.Anything, "realm", testifymock.Anything).
+		Return(&keycloakapi.Response{
+			HTTPResponse: &http.Response{
+				Header: http.Header{"Location": []string{"http://host/admin/realms/realm/clients/123"}},
+			},
+		}, nil).Once()
+
+	h := NewPutClient(&keycloakapi.KeycloakClient{Clients: clientsMock}, cl, nil)
+	clientCtx := &ClientContext{CreateOnly: true}
+
+	require.NoError(t, h.Serve(ctrl.LoggerInto(context.Background(), logr.Discard()), kc, "realm", clientCtx))
+	require.Equal(t, "123", kc.Status.ClientID)
+	require.False(t, clientCtx.SkipRemaining)
+}

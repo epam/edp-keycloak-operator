@@ -20,6 +20,7 @@ import (
 	"github.com/epam/edp-keycloak-operator/internal/controller/helper"
 	"github.com/epam/edp-keycloak-operator/internal/controller/keycloakrealmuser/chain"
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
+	"github.com/epam/edp-keycloak-operator/pkg/objectmeta"
 )
 
 const finalizerName = "keycloak.realmuser.operator.finalizer.name"
@@ -93,6 +94,10 @@ func (r *Reconcile) Reconcile(ctx context.Context, request reconcile.Request) (c
 		return reconcile.Result{}, nil
 	}
 
+	if mode, modeErr := objectmeta.GetMode(&instance); modeErr == nil && mode == objectmeta.ModePaused {
+		return ctrl.Result{}, r.handlePaused(ctx, &instance)
+	}
+
 	if err := r.tryReconcile(ctx, &instance); err != nil {
 		log.Error(err, "An error has occurred while handling KeycloakRealmUser")
 
@@ -143,7 +148,29 @@ func (r *Reconcile) applyDefaults(ctx context.Context, instance *keycloakApi.Key
 	return updated, nil
 }
 
+// handlePaused makes no Keycloak call and leaves the status as it is. On deletion it only removes the finalizer.
+func (r *Reconcile) handlePaused(ctx context.Context, instance *keycloakApi.KeycloakRealmUser) error {
+	ctrl.LoggerFrom(ctx).Info("Mode is paused, leaving the Keycloak user alone")
+
+	if instance.GetDeletionTimestamp() == nil || !controllerutil.ContainsFinalizer(instance, finalizerName) {
+		return nil
+	}
+
+	original := instance.DeepCopy()
+	controllerutil.RemoveFinalizer(instance, finalizerName)
+
+	if err := helper.PatchObject(ctx, r.client, original, instance); err != nil {
+		return fmt.Errorf("failed to remove finalizer of paused user: %w", err)
+	}
+
+	return nil
+}
+
 func (r *Reconcile) tryReconcile(ctx context.Context, instance *keycloakApi.KeycloakRealmUser) error {
+	if _, err := objectmeta.GetMode(instance); err != nil {
+		return err
+	}
+
 	err := r.helper.SetRealmOwnerRef(ctx, instance)
 	if err != nil {
 		return fmt.Errorf("unable to set realm owner ref: %w", err)
