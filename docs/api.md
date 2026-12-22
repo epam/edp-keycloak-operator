@@ -405,6 +405,14 @@ Lockout permanently after temporary lockout - BruteForceProtected is true, Perma
         </td>
         <td>false</td>
       </tr><tr>
+        <td><b>maxSecondaryAuthFailures</b></td>
+        <td>integer</td>
+        <td>
+          MaxSecondaryAuthFailures is the number of secondary authentication (OTP) failures allowed before the account is locked out permanently.
+It applies to every brute force mode, including temporary lockout. A value of 0 disables this lockout.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
         <td><b>maxTemporaryLockouts</b></td>
         <td>integer</td>
         <td>
@@ -7116,6 +7124,14 @@ Lockout permanently after temporary lockout - BruteForceProtected is true, Perma
         <td>integer</td>
         <td>
           MaxFailureWaitSeconds is the max time, in seconds, a user is locked out for.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>maxSecondaryAuthFailures</b></td>
+        <td>integer</td>
+        <td>
+          MaxSecondaryAuthFailures is the number of secondary authentication (OTP) failures allowed before the account is locked out permanently.
+It applies to every brute force mode, including temporary lockout. A value of 0 disables this lockout.<br/>
         </td>
         <td>false</td>
       </tr><tr>
