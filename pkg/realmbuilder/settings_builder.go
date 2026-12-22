@@ -412,6 +412,7 @@ func mergeRealmBruteForceSettings(base, overlay *keycloakapi.RealmRepresentation
 	mergePtr(&base.MaxDeltaTimeSeconds, &overlay.MaxDeltaTimeSeconds)
 	mergePtr(&base.FailureFactor, &overlay.FailureFactor)
 	mergePtr(&base.MaxTemporaryLockouts, &overlay.MaxTemporaryLockouts)
+	mergePtr(&base.MaxSecondaryAuthFailures, &overlay.MaxSecondaryAuthFailures)
 }
 
 func mergeRealmMaps(base, overlay *keycloakapi.RealmRepresentation) {
@@ -503,6 +504,10 @@ func setRealmRepBruteForceSettings(rep *keycloakapi.RealmRepresentation, bf *com
 
 	if bf.MaxTemporaryLockouts != nil {
 		rep.MaxTemporaryLockouts = ptr.To(int32(*bf.MaxTemporaryLockouts))
+	}
+
+	if bf.MaxSecondaryAuthFailures != nil {
+		rep.MaxSecondaryAuthFailures = ptr.To(int32(*bf.MaxSecondaryAuthFailures))
 	}
 }
 
