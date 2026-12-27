@@ -7,6 +7,8 @@ import (
 
 	apiequality "k8s.io/apimachinery/pkg/api/equality"
 	k8sErrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/meta"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -94,6 +96,10 @@ func (r *Reconcile) Reconcile(ctx context.Context, request reconcile.Request) (c
 	}
 
 	if err := r.tryReconcile(ctx, &instance); err != nil {
+		if errors.Is(err, chain.ErrUserDeletedInKeycloak) {
+			return r.reportDeletedUser(ctx, &instance, oldStatus, err)
+		}
+
 		log.Error(err, "An error has occurred while handling KeycloakRealmUser")
 
 		if errors.Is(err, helper.ErrKeycloakIsNotAvailable) {
@@ -110,11 +116,41 @@ func (r *Reconcile) Reconcile(ctx context.Context, request reconcile.Request) (c
 	}
 
 	instance.Status.Value = common.StatusOK
+	meta.RemoveStatusCondition(&instance.Status.Conditions, chain.ConditionUserDeletedInKeycloak)
+
 	if statusErr := r.updateKeycloakRealmUserStatus(ctx, &instance, oldStatus); statusErr != nil {
 		return ctrl.Result{}, statusErr
 	}
 
 	log.Info("Reconciling KeycloakRealmUser done")
+
+	return ctrl.Result{}, nil
+}
+
+// reportDeletedUser records that the Keycloak user was deleted outside the operator. The controller does not retry:
+// the resource waits for a change, such as a new actions e-mail request.
+func (r *Reconcile) reportDeletedUser(
+	ctx context.Context,
+	instance *keycloakApi.KeycloakRealmUser,
+	oldStatus keycloakApi.KeycloakRealmUserStatus,
+	cause error,
+) (ctrl.Result, error) {
+	ctrl.LoggerFrom(ctx).Info("The Keycloak user was deleted in Keycloak and is not created again",
+		"userID", instance.Status.UserID)
+
+	instance.Status.Value = cause.Error()
+	meta.SetStatusCondition(&instance.Status.Conditions, metav1.Condition{
+		Type:   chain.ConditionUserDeletedInKeycloak,
+		Status: metav1.ConditionTrue,
+		Reason: "NotFound",
+		Message: "The Keycloak user was deleted in Keycloak. Request a new actions e-mail (spec.actionsEmail.requestId) " +
+			"or recreate this resource to create the user again.",
+		ObservedGeneration: instance.Generation,
+	})
+
+	if err := r.updateKeycloakRealmUserStatus(ctx, instance, oldStatus); err != nil {
+		return ctrl.Result{}, err
+	}
 
 	return ctrl.Result{}, nil
 }

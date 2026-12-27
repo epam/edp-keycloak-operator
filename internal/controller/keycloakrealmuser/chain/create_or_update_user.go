@@ -2,6 +2,7 @@ package chain
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -13,7 +14,16 @@ import (
 	"github.com/epam/edp-keycloak-operator/pkg/client/keycloakapi"
 )
 
-const updatePasswordAction = "UPDATE_PASSWORD"
+const (
+	updatePasswordAction = "UPDATE_PASSWORD"
+
+	// ConditionUserDeletedInKeycloak is set while the Keycloak user that the operator created or took over is
+	// deleted in Keycloak. The operator does not create the user again until a new actions e-mail is requested.
+	ConditionUserDeletedInKeycloak = "UserDeletedInKeycloak"
+)
+
+// ErrUserDeletedInKeycloak tells that the Keycloak user of the resource was deleted outside the operator.
+var ErrUserDeletedInKeycloak = errors.New("the user was deleted in Keycloak")
 
 type CreateOrUpdateUser struct {
 	k8sClient client.Client
@@ -42,6 +52,11 @@ func (h *CreateOrUpdateUser) Serve(
 	}
 
 	if keycloakapi.IsNotFound(err) {
+		if deletedInKeycloak(user) {
+			return fmt.Errorf("%w: the user %s with ID %s no longer exists",
+				ErrUserDeletedInKeycloak, userSpec.Username, user.Status.UserID)
+		}
+
 		// User does not exist — create
 		newUser := keycloakapi.UserRepresentation{
 			Username:        &userSpec.Username,
@@ -68,6 +83,7 @@ func (h *CreateOrUpdateUser) Serve(
 		}
 
 		userCtx.UserID = userID
+		user.Status.UserID = userID
 
 		log.Info("User created successfully", "userID", userID)
 
@@ -95,10 +111,26 @@ func (h *CreateOrUpdateUser) Serve(
 	}
 
 	userCtx.UserID = *existing.Id
+	user.Status.UserID = *existing.Id
 
 	log.Info("User updated successfully", "userID", *existing.Id)
 
 	return nil
+}
+
+// deletedInKeycloak tells whether the operator created or took over the user before, so a missing user was deleted
+// in Keycloak, and no new actions e-mail asks to create it again.
+func deletedInKeycloak(user *keycloakApi.KeycloakRealmUser) bool {
+	if user.Status.UserID == "" {
+		return false
+	}
+
+	request := user.Spec.ActionsEmail
+	if request != nil && (user.Status.ActionsEmail == nil || user.Status.ActionsEmail.RequestID != request.RequestID) {
+		return false
+	}
+
+	return true
 }
 
 // boolUpdate returns the value to send, or nil when the spec leaves it unset or equals Keycloak.

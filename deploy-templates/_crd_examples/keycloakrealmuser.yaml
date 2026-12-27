@@ -23,6 +23,14 @@ spec:
   # With reconciliationStrategy: addOnly the listed actions are added and none is removed.
   requiredUserActions:
     - UPDATE_PROFILE
+  # actionsEmail: Keycloak sends the "execute actions" e-mail once per requestId; change requestId to send it again.
+  # The user needs an email and the realm an SMTP server. status.actionsEmail.requestId shows the last sent request.
+  # actionsEmail:
+  #   requestId: "1"
+  #   actions: [VERIFY_EMAIL, UPDATE_PASSWORD]
+  #   lifespan: 259200
+  #   clientId: my-app
+  #   redirectUri: https://my-app.example.com/
   # roles, clientRoles and groups have three states.
   #   omitted    the operator does not manage them; Keycloak keeps what it has,
   #              including the default-roles-<realm> mapping it assigns at creation

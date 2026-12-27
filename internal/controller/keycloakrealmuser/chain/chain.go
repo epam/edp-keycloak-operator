@@ -74,6 +74,7 @@ func MakeChain(
 		NewSyncUserGroups(kClient),
 		NewSyncUserIdentityProviders(kClient),
 		NewVerifyUserAttributes(kClient),
+		NewSendActionsEmail(kClient),
 		NewCleanupResource(k8sClient),
 	)
 

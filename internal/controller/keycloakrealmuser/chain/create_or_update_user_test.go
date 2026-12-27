@@ -149,6 +149,20 @@ func updateRepActions(actions *[]string) *keycloakapi.UserRepresentation {
 	return rep
 }
 
+// deletedUser returns a user that the operator created before. When sent is not nil, the spec requests the actions
+// e-mail "r1" and the status records sent as the last sent request.
+func deletedUser(sent *keycloakApi.ActionsEmailStatus) *keycloakApi.KeycloakRealmUser {
+	user := enabledUser(nil)
+	user.Status.UserID = "deleted-user-id"
+
+	if sent != nil {
+		user.Spec.ActionsEmail = &keycloakApi.ActionsEmail{RequestID: "r1"}
+		user.Status.ActionsEmail = sent
+	}
+
+	return user
+}
+
 func TestRequiredActionsUpdate(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -1184,6 +1198,40 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 			wantErr:    require.NoError,
 			expectedID: "user-empty-actions",
 		},
+		{
+			name: "create - a user deleted in Keycloak is not created again",
+			user: deletedUser(nil),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(nil, nil, keycloakapi.ErrNotFound)
+			},
+			wantErr: func(t require.TestingT, err error, _ ...any) {
+				require.ErrorIs(t, err, ErrUserDeletedInKeycloak)
+			},
+		},
+		{
+			name: "create - a user deleted in Keycloak is not created again for an e-mail already sent",
+			user: deletedUser(&keycloakApi.ActionsEmailStatus{RequestID: "r1"}),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(nil, nil, keycloakapi.ErrNotFound)
+			},
+			wantErr: func(t require.TestingT, err error, _ ...any) {
+				require.ErrorIs(t, err, ErrUserDeletedInKeycloak)
+			},
+		},
+		{
+			name: "create - a new actions e-mail request creates a user deleted in Keycloak again",
+			user: deletedUser(&keycloakApi.ActionsEmailStatus{RequestID: "r0"}),
+			mockSetup: func(m *v2mocks.MockUsersClient) {
+				m.EXPECT().FindUserByUsername(context.Background(), "test-realm", testUsername).
+					Return(nil, nil, keycloakapi.ErrNotFound)
+				m.EXPECT().CreateUser(context.Background(), "test-realm", createRep(ptr.To(true))).
+					Return(createdResponse("user-recreated"), nil)
+			},
+			wantErr:    require.NoError,
+			expectedID: "user-recreated",
+		},
 	}
 
 	for _, tt := range tests {
@@ -1205,6 +1253,7 @@ func TestCreateOrUpdateUser_Serve(t *testing.T) {
 
 			if err == nil && tt.expectedID != "" {
 				assert.Equal(t, tt.expectedID, userCtx.UserID)
+				assert.Equal(t, tt.expectedID, tt.user.Status.UserID)
 			}
 		})
 	}
