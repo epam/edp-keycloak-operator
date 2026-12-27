@@ -133,6 +133,62 @@ type KeycloakRealmUserSpec struct {
 	// +nullable
 	// +optional
 	IdentityProviders *[]string `json:"identityProviders,omitempty"`
+
+	// ActionsEmail asks Keycloak to send the user the e-mail "execute actions" (for example,
+	// verify the e-mail address and set a password). The operator sends the e-mail once per
+	// requestId: it sends it when spec.actionsEmail.requestId differs from
+	// status.actionsEmail.requestId. Change the requestId to send the e-mail again.
+	// The user needs an e-mail address and the realm needs an SMTP server.
+	// +optional
+	ActionsEmail *ActionsEmail `json:"actionsEmail,omitempty"`
+}
+
+// ActionsEmail describes one request for the Keycloak e-mail "execute actions".
+// +kubebuilder:validation:XValidation:rule="!has(self.redirectUri) || has(self.clientId)",message="clientId is required when redirectUri is set"
+type ActionsEmail struct {
+	// RequestID identifies the request. A new value sends the e-mail again.
+	// +kubebuilder:validation:MinLength=1
+	RequestID string `json:"requestId"`
+
+	// Actions is the list of required actions the e-mail asks the user to perform,
+	// for example VERIFY_EMAIL, UPDATE_PASSWORD, UPDATE_PROFILE or CONFIGURE_TOTP.
+	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:example={"VERIFY_EMAIL","UPDATE_PASSWORD"}
+	Actions []string `json:"actions"`
+
+	// Lifespan is the number of seconds the link in the e-mail stays valid.
+	// When omitted, Keycloak uses the lifespan configured in the realm (12 hours by default).
+	// +optional
+	// +kubebuilder:validation:Minimum=1
+	// +kubebuilder:example=259200
+	Lifespan *int32 `json:"lifespan,omitempty"`
+
+	// ClientID is the client to which Keycloak redirects the user after the actions.
+	// Required when redirectUri is set.
+	// +optional
+	ClientID string `json:"clientId,omitempty"`
+
+	// RedirectURI is the address to which Keycloak redirects the user after the actions.
+	// It must be a valid redirect URI of the client in clientId.
+	// +optional
+	RedirectURI string `json:"redirectUri,omitempty"`
+}
+
+// ActionsEmailStatus reports the last request for the e-mail "execute actions".
+type ActionsEmailStatus struct {
+	// RequestID is the requestId of the last e-mail that Keycloak accepted.
+	// When it equals spec.actionsEmail.requestId, the e-mail of the current request was sent.
+	// +optional
+	RequestID string `json:"requestId,omitempty"`
+
+	// SentAt is the time at which Keycloak accepted the e-mail of requestId.
+	// +optional
+	SentAt *metav1.Time `json:"sentAt,omitempty"`
+
+	// Message describes the result of the last attempt. When sending failed, it contains the
+	// error from Keycloak, and the operator retries with back-off.
+	// +optional
+	Message string `json:"message,omitempty"`
 }
 
 // PasswordSecret defines struct which contains reference to secret name and key.
@@ -175,6 +231,10 @@ type KeycloakRealmUserStatus struct {
 	// Empty when the password comes from spec.password or no password was written from passwordSecret.
 	// +optional
 	PasswordSecretHash string `json:"passwordSecretHash,omitempty"`
+
+	// ActionsEmail reports the last request for the e-mail "execute actions" from spec.actionsEmail.
+	// +optional
+	ActionsEmail *ActionsEmailStatus `json:"actionsEmail,omitempty"`
 }
 
 // +kubebuilder:object:root=true
