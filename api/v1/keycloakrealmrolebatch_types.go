@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/epam/edp-keycloak-operator/api/common"
 )
@@ -103,5 +104,9 @@ type KeycloakRealmRoleBatchList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&KeycloakRealmRoleBatch{}, &KeycloakRealmRoleBatchList{})
+	SchemeBuilder.Register(func(s *runtime.Scheme) error {
+		s.AddKnownTypes(GroupVersion, &KeycloakRealmRoleBatch{}, &KeycloakRealmRoleBatchList{})
+
+		return nil
+	})
 }

@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/epam/edp-keycloak-operator/api/common"
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
@@ -136,5 +137,9 @@ type ClusterKeycloakList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&ClusterKeycloak{}, &ClusterKeycloakList{})
+	SchemeBuilder.Register(func(s *runtime.Scheme) error {
+		s.AddKnownTypes(GroupVersion, &ClusterKeycloak{}, &ClusterKeycloakList{})
+
+		return nil
+	})
 }

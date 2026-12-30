@@ -2,6 +2,7 @@ package v1
 
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/epam/edp-keycloak-operator/api/common"
 )
@@ -356,7 +357,8 @@ type RealmRole struct {
 
 	// Composite is an existing realm role that the created role is added to as a composite.
 	// If a KeycloakRealmRole with composite: true manages it, list the created role in its composites.
-	Composite string `json:"composite"`
+	// +optional
+	Composite string `json:"composite,omitempty"`
 }
 
 type Authorization struct {
@@ -470,5 +472,9 @@ type KeycloakClientList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&KeycloakClient{}, &KeycloakClientList{})
+	SchemeBuilder.Register(func(s *runtime.Scheme) error {
+		s.AddKnownTypes(GroupVersion, &KeycloakClient{}, &KeycloakClientList{})
+
+		return nil
+	})
 }

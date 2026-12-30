@@ -2,12 +2,9 @@ package v1
 
 import (
 	"context"
-	"fmt"
 
-	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
-	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
@@ -24,7 +21,7 @@ func SetupKeycloakClientWebhookWithManager(mgr ctrl.Manager, refs *clusterref.Re
 		return clusterref.ErrResolverRequired
 	}
 
-	return ctrl.NewWebhookManagedBy(mgr).For(&keycloakApi.KeycloakClient{}).
+	return ctrl.NewWebhookManagedBy(mgr, &keycloakApi.KeycloakClient{}).
 		WithDefaulter(&KeycloakClientCustomDefaulter{}).
 		WithValidator(NewKeycloakClientCustomValidator(refs)).
 		Complete()
@@ -38,16 +35,9 @@ type KeycloakClientCustomDefaulter struct {
 	// TODO(user): Add more fields as needed for defaulting
 }
 
-var _ webhook.CustomDefaulter = &KeycloakClientCustomDefaulter{}
+var _ admission.Defaulter[*keycloakApi.KeycloakClient] = &KeycloakClientCustomDefaulter{}
 
-// Default implements webhook.CustomDefaulter so a webhook will be registered for the Kind KeycloakClient.
-func (d *KeycloakClientCustomDefaulter) Default(_ context.Context, obj runtime.Object) error {
-	keycloakclient, ok := obj.(*keycloakApi.KeycloakClient)
-
-	if !ok {
-		return fmt.Errorf("expected a KeycloakClient object but got %T", obj)
-	}
-
+func (d *KeycloakClientCustomDefaulter) Default(_ context.Context, keycloakclient *keycloakApi.KeycloakClient) error {
 	keycloakclientlog.Info("Defaulting for KeycloakClient", "name", keycloakclient.GetName())
 
 	updated := d.applyDefaults(keycloakclient)
@@ -162,7 +152,7 @@ func NewKeycloakClientCustomValidator(refs *clusterref.Resolver) *KeycloakClient
 	return &KeycloakClientCustomValidator{refs: refs}
 }
 
-var _ webhook.CustomValidator = &KeycloakClientCustomValidator{}
+var _ admission.Validator[*keycloakApi.KeycloakClient] = &KeycloakClientCustomValidator{}
 
 // deprecatedRealmRolesWarning returns an admission warning when spec.realmRoles is set.
 //
@@ -175,13 +165,7 @@ func deprecatedRealmRolesWarning(keycloakClient *keycloakApi.KeycloakClient) adm
 	return admission.Warnings{"spec.realmRoles is deprecated; use KeycloakRealmRole"}
 }
 
-// ValidateCreate implements webhook.CustomValidator.
-func (v *KeycloakClientCustomValidator) ValidateCreate(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	keycloakClient, ok := obj.(*keycloakApi.KeycloakClient)
-	if !ok {
-		return nil, fmt.Errorf("expected a KeycloakClient object but got %T", obj)
-	}
-
+func (v *KeycloakClientCustomValidator) ValidateCreate(ctx context.Context, keycloakClient *keycloakApi.KeycloakClient) (admission.Warnings, error) {
 	if err := checkClusterRealmRef(ctx, v.refs, keycloakClient.Spec.RealmRef, keycloakClient.Namespace); err != nil {
 		return nil, err
 	}
@@ -189,19 +173,9 @@ func (v *KeycloakClientCustomValidator) ValidateCreate(ctx context.Context, obj 
 	return deprecatedRealmRolesWarning(keycloakClient), nil
 }
 
-// ValidateUpdate implements webhook.CustomValidator.
+// ValidateUpdate implements admission.Validator.
 // The namespace check runs only when spec.realmRef changes and the object is not being deleted.
-func (v *KeycloakClientCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	keycloakClient, ok := newObj.(*keycloakApi.KeycloakClient)
-	if !ok {
-		return nil, fmt.Errorf("expected a KeycloakClient object but got %T", newObj)
-	}
-
-	oldClient, ok := oldObj.(*keycloakApi.KeycloakClient)
-	if !ok {
-		return nil, fmt.Errorf("expected a KeycloakClient object but got %T", oldObj)
-	}
-
+func (v *KeycloakClientCustomValidator) ValidateUpdate(ctx context.Context, oldClient, keycloakClient *keycloakApi.KeycloakClient) (admission.Warnings, error) {
 	if keycloakClient.DeletionTimestamp.IsZero() && realmRefChanged(oldClient.Spec.RealmRef, keycloakClient.Spec.RealmRef) {
 		if err := checkClusterRealmRef(ctx, v.refs, keycloakClient.Spec.RealmRef, keycloakClient.Namespace); err != nil {
 			return nil, err
@@ -211,7 +185,6 @@ func (v *KeycloakClientCustomValidator) ValidateUpdate(ctx context.Context, oldO
 	return deprecatedRealmRolesWarning(keycloakClient), nil
 }
 
-// ValidateDelete implements webhook.CustomValidator.
-func (v *KeycloakClientCustomValidator) ValidateDelete(_ context.Context, _ runtime.Object) (admission.Warnings, error) {
+func (v *KeycloakClientCustomValidator) ValidateDelete(_ context.Context, _ *keycloakApi.KeycloakClient) (admission.Warnings, error) {
 	return nil, nil
 }
