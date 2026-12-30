@@ -551,7 +551,7 @@ func newClientWithPolicies(name string, policies ...keycloakApi.Policy) *keycloa
 	})
 }
 
-func createClient(c *keycloakApi.KeycloakClient) error {
+func createClient(c client.Object) error {
 	err := k8sClient.Create(ctx, c)
 
 	DeferCleanup(func() {

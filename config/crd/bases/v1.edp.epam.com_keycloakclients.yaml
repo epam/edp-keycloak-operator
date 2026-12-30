@@ -113,6 +113,7 @@ spec:
                           type: string
                         name:
                           description: Name is a permission name.
+                          minLength: 1
                           type: string
                         policies:
                           description: |-
@@ -221,6 +222,7 @@ spec:
                                   name:
                                     description: Name is a realm client scope name.
                                     example: scope1
+                                    minLength: 1
                                     type: string
                                   required:
                                     description: Required is a flag that specifies
@@ -266,6 +268,7 @@ spec:
                                   name:
                                     description: Name is a group name.
                                     example: group1
+                                    minLength: 1
                                     type: string
                                 required:
                                 - name
@@ -293,6 +296,7 @@ spec:
                           type: string
                         name:
                           description: Name is a policy name.
+                          minLength: 1
                           type: string
                         rolePolicy:
                           description: RolePolicy is a role policy settings.
@@ -311,6 +315,7 @@ spec:
                                   name:
                                     description: Name is a role name.
                                     example: role1
+                                    minLength: 1
                                     type: string
                                   required:
                                     description: Required is a flag that specifies
@@ -436,6 +441,7 @@ spec:
                           type: string
                         name:
                           description: Name is unique resource name.
+                          minLength: 1
                           type: string
                         ownerManagedAccess:
                           description: OwnerManagedAccess if enabled, the access to
@@ -468,6 +474,7 @@ spec:
                     x-kubernetes-list-type: map
                   scopes:
                     items:
+                      minLength: 1
                       type: string
                     type: array
                     x-kubernetes-list-type: set
@@ -486,6 +493,7 @@ spec:
               clientId:
                 description: ClientId is a unique keycloak client ID referenced in
                   URI and tokens.
+                minLength: 1
                 type: string
               clientRoles:
                 description: |-
@@ -512,6 +520,7 @@ spec:
                       type: string
                     name:
                       description: Name is a client role name.
+                      minLength: 1
                       type: string
                   required:
                   - name
@@ -601,6 +610,11 @@ spec:
                       type: object
                     type: array
                 type: object
+                x-kubernetes-validations:
+                - fieldPath: .scopePermissions
+                  message: scopePermissions[].name must not be empty
+                  rule: '!has(self.scopePermissions) || self.scopePermissions.all(p,
+                    p.name != '''')'
               protocol:
                 description: Protocol is a client protocol.
                 nullable: true

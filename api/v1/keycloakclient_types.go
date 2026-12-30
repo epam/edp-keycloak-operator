@@ -27,6 +27,7 @@ type KeycloakClientAdvancedSettings struct {
 // KeycloakClientSpec defines the desired state of KeycloakClient.
 type KeycloakClientSpec struct {
 	// ClientId is a unique keycloak client ID referenced in URI and tokens.
+	// +kubebuilder:validation:MinLength=1
 	ClientId string `json:"clientId"`
 
 	// RealmRef is reference to Realm custom resource.
@@ -238,9 +239,12 @@ type KeycloakClientSpec struct {
 	// +optional
 	Authorization *Authorization `json:"authorization,omitempty"`
 
+	// KeycloakRealmIdentityProvider shares ScopePermissions and accepts an empty name.
+
 	// Permission is a client permissions configuration
 	// +nullable
 	// +optional
+	// +kubebuilder:validation:XValidation:rule="!has(self.scopePermissions) || self.scopePermissions.all(p, p.name != '')",message="scopePermissions[].name must not be empty",fieldPath=".scopePermissions"
 	Permission *AdminFineGrainedPermission `json:"permission,omitempty"`
 
 	// AuthenticationFlowBindingOverrides client auth flow overrides
@@ -318,6 +322,7 @@ type UserClientRole struct {
 type ClientRole struct {
 	// Name is a client role name.
 	// +required
+	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name,omitempty"`
 
 	// Description is a client role description.
@@ -363,6 +368,7 @@ type RealmRole struct {
 
 type Authorization struct {
 	// +listType=set
+	// +kubebuilder:validation:items:MinLength=1
 	Scopes []string `json:"scopes,omitempty"`
 
 	// +listType=map
@@ -390,8 +396,10 @@ type AdminFineGrainedPermission struct {
 }
 
 type ScopePermissions struct {
-	Name     string   `json:"name"`
-	Policies []string `json:"policies,omitempty"`
+	Name string `json:"name"`
+	// omitzero: a typed update that drops `policies: []` changes spec.permission and ends validation ratcheting.
+
+	Policies []string `json:"policies,omitzero"`
 }
 
 // KeycloakClientStatus defines the observed state of KeycloakClient.
