@@ -5,7 +5,7 @@ name: keycloak-operator
 type: application
 version: 1.38.0-SNAPSHOT
 appVersion: 1.38.0-SNAPSHOT
-kubeVersion: ">=1.32.0-0"
+kubeVersion: ">=1.34.0-0"
 icon: https://docs.kuberocketci.io/img/logo.svg
 keywords:
   - authentication
