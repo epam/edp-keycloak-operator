@@ -1,5 +1,91 @@
 # Upgrade
 
+## From 1.37.x to 1.38.x
+
+1.38.0 requires Kubernetes 1.34 or later, or OpenShift 4.21 or later.
+
+Do the steps in this order. Replace the `KeycloakClient` CRD before the operator upgrade: `helm upgrade` does not upgrade CRDs.
+
+| `keycloakclients` CRD | Operator | Result |
+|---|---|---|
+| 1.38 | 1.37 | Works: the state after step 2, and after an operator rollback. A missing or empty identifier (step 1) is refused. |
+| 1.37 | 1.38 | Broken. A create or update that omits one of the optional fields below is refused with `Required value`. A confidential client without a `$name:key` reference in `spec.secret` that omits one of these fields, or holds it empty, does not reconcile: the operator cannot store the reference. |
+
+**Optional fields**
+
+These fields are optional in the 1.38 CRD. They need no change in manifests or stored objects.
+
+- `spec.realmRoles[].composite`
+- `spec.authorization.resources[].displayName`
+- `spec.authorization.policies[].timePolicy.notBefore`
+- `spec.authorization.policies[].timePolicy.notOnOrAfter`
+
+A stored empty value of these fields can stay: the operator reads it as a missing field.
+
+**Step 1. Give every identifier a value**
+
+The 1.38 CRD refuses a missing or empty value in:
+
+- `spec.clientId`
+- each entry of `spec.authorization.scopes[]`
+- `name` in `spec.clientRolesV2[]`
+- `name` in `spec.authorization.resources[]`, `policies[]` and `permissions[]`
+- `name` in `rolePolicy.roles[]`, `groupPolicy.groups[]` and `clientScopePolicy.clientScopes[]` of a policy
+- `name` in `spec.permission.scopePermissions[]`
+
+With the webhooks on (the default), 1.37 accepted a missing or empty value in these fields, except a missing `spec.clientRolesV2[].name`. Check manifests in Git and `helm template` output, for example a `clientId` that comes from a Helm value.
+
+A client with a resource or an authorization scope named `""` reconciles in 1.37, and Keycloak holds that object with an empty name. When you set a name, the operator creates the named object and deletes the unnamed one; with `reconciliationStrategy: addOnly` the unnamed one stays.
+
+This command prints the stored `KeycloakClient` resources with a missing or empty identifier:
+
+```sh
+kubectl get keycloakclients -A -o json | jq -r '.items[] | select([.spec.clientId, (.spec | (.clientRolesV2[]?, .permission.scopePermissions[]?, (.authorization | .resources[]?, .permissions[]?, (.policies[]? | ., .rolePolicy.roles[]?, .groupPolicy.groups[]?, .clientScopePolicy.clientScopes[]?))) | .name), .spec.authorization.scopes[]?] | any(. == null or . == "")) | "\(.metadata.namespace)/\(.metadata.name)"'
+```
+
+Set the value, or remove the entry. A resource that keeps an empty value accepts an update that leaves that value unchanged, except:
+
+- `spec.clientRolesV2` and `spec.authorization.scopes`: an update that changes the list is refused.
+- `spec.permission`: every change to it is refused until each scope permission has a name.
+- A confidential client with an unnamed client role and without a `$name:key` reference in `spec.secret`: the operator cannot store the reference (`spec.clientRolesV2[0].name: Required value`, as in 1.37).
+
+**Step 2. Replace the CRDs**
+
+CRDs are cluster-wide: run once per cluster. Only `keycloakclients` changes its schema; the other CRDs change descriptions or nothing.
+
+```sh
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_clusterkeycloakrealms.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_clusterkeycloaks.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakauthflows.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakclients.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakclientscopes.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakorganizations.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmcomponents.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmgroups.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmidentityproviders.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmrolebatches.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmroles.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealms.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloakrealmusers.yaml
+kubectl replace -f https://raw.githubusercontent.com/epam/edp-keycloak-operator/v1.38.0/deploy-templates/crds/v1.edp.epam.com_keycloaks.yaml
+```
+
+A `replace` that reports `NotFound`: run `kubectl create -f` with the same URL.
+
+**Step 3. Upgrade the chart**
+
+`<release>`: the Helm release name. `--reset-then-reuse-values` (Helm 3.14+) keeps your values and takes the defaults of new chart keys. If `helm get values <release> -n <namespace>` shows `image.tag`, add `--set image.tag=` to the upgrade.
+
+```sh
+helm repo update epamedp
+helm upgrade <release> epamedp/keycloak-operator --version 1.38.0 -n <namespace> --reset-then-reuse-values
+```
+
+**Metrics and Go API**
+
+- The work queues have priorities. `workqueue_depth` can have one series for each `priority` of a controller. Use `sum by (name)` in dashboards and alerts.
+- Go programs that import `api/v1` or `api/v1alpha1`: `SchemeBuilder` is a `runtime.SchemeBuilder`. `SchemeBuilder.Register(&Type{})` and `SchemeBuilder.GroupVersion` do not compile. Use `AddToScheme` and `GroupVersion`. The module requires `k8s.io/*` v0.36 and controller-runtime v0.24.
+
 ## From 1.36.x to 1.37.x
 
 Do the steps in this order. The 1.36 CRDs of `ClusterKeycloak` and `ClusterKeycloakRealm` prune `spec.allowedNamespaces`: write it only after step 3.

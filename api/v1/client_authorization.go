@@ -29,6 +29,7 @@ type Policy struct {
 
 	// Name is a policy name.
 	// +required
+	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name"`
 
 	// Description is a policy description.
@@ -83,6 +84,7 @@ type RolePolicyData struct {
 type RoleDefinition struct {
 	// Name is a role name.
 	// +required
+	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:example="role1"
 	Name string `json:"name"`
 
@@ -115,6 +117,7 @@ type ClientScopePolicyData struct {
 type ClientScopeDefinition struct {
 	// Name is a realm client scope name.
 	// +required
+	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:example="scope1"
 	Name string `json:"name"`
 
@@ -217,6 +220,7 @@ type GroupPolicyData struct {
 type GroupDefinition struct {
 	// Name is a group name.
 	// +required
+	// +kubebuilder:validation:MinLength=1
 	// +kubebuilder:example="group1"
 	Name string `json:"name"`
 
@@ -228,6 +232,7 @@ type GroupDefinition struct {
 type Permission struct {
 	// Name is a permission name.
 	// +required
+	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name"`
 
 	// Type is a permission type.
@@ -279,6 +284,7 @@ type Permission struct {
 type Resource struct {
 	// Name is unique resource name.
 	// +required
+	// +kubebuilder:validation:MinLength=1
 	Name string `json:"name"`
 
 	// DisplayName for Identity Providers.

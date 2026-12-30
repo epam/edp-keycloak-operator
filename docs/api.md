@@ -3549,6 +3549,8 @@ The scopes must exist; create them with KeycloakClientScope. Names must not be e
         <td>object</td>
         <td>
           Permission is a client permissions configuration<br/>
+          <br/>
+            <i>Validations</i>:<li>!has(self.scopePermissions) || self.scopePermissions.all(p, p.name != ''): scopePermissions[].name must not be empty</li>
         </td>
         <td>false</td>
       </tr><tr>
