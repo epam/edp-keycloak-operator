@@ -381,9 +381,6 @@ spec:
                                 Only granted if current date/time is before or equal to this value.
                               example: "2024-04-04 00:00:00"
                               type: string
-                          required:
-                          - notBefore
-                          - notOnOrAfter
                           type: object
                         type:
                           description: Type is a policy type.
@@ -463,7 +460,6 @@ spec:
                           nullable: true
                           type: array
                       required:
-                      - displayName
                       - name
                       type: object
                     type: array
@@ -672,8 +668,6 @@ spec:
                     name:
                       description: Name is a realm role name.
                       type: string
-                  required:
-                  - composite
                   type: object
                 nullable: true
                 type: array

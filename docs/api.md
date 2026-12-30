@@ -4291,22 +4291,6 @@ TimePolicy is a time policy settings.
         </tr>
     </thead>
     <tbody><tr>
-        <td><b>notBefore</b></td>
-        <td>string</td>
-        <td>
-          NotBefore defines the time before which the policy MUST NOT be granted.
-Only granted if current date/time is after or equal to this value.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
-        <td><b>notOnOrAfter</b></td>
-        <td>string</td>
-        <td>
-          NotOnOrAfter defines the time after which the policy MUST NOT be granted.
-Only granted if current date/time is before or equal to this value.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
         <td><b>dayMonth</b></td>
         <td>string</td>
         <td>
@@ -4370,6 +4354,22 @@ In this case, permission is granted only if current month is between or equal to
           <br/>
         </td>
         <td>false</td>
+      </tr><tr>
+        <td><b>notBefore</b></td>
+        <td>string</td>
+        <td>
+          NotBefore defines the time before which the policy MUST NOT be granted.
+Only granted if current date/time is after or equal to this value.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>notOnOrAfter</b></td>
+        <td>string</td>
+        <td>
+          NotOnOrAfter defines the time after which the policy MUST NOT be granted.
+Only granted if current date/time is before or equal to this value.<br/>
+        </td>
+        <td>false</td>
       </tr></tbody>
 </table>
 
@@ -4418,13 +4418,6 @@ UserPolicy is a user policy settings.
         </tr>
     </thead>
     <tbody><tr>
-        <td><b>displayName</b></td>
-        <td>string</td>
-        <td>
-          DisplayName for Identity Providers.<br/>
-        </td>
-        <td>true</td>
-      </tr><tr>
         <td><b>name</b></td>
         <td>string</td>
         <td>
@@ -4436,6 +4429,13 @@ UserPolicy is a user policy settings.
         <td>map[string][]string</td>
         <td>
           Attributes is a map of resource attributes.<br/>
+        </td>
+        <td>false</td>
+      </tr><tr>
+        <td><b>displayName</b></td>
+        <td>string</td>
+        <td>
+          DisplayName for Identity Providers.<br/>
         </td>
         <td>false</td>
       </tr><tr>
@@ -4652,7 +4652,7 @@ Permission is a client permissions configuration
           Composite is an existing realm role that the created role is added to as a composite.
 If a KeycloakRealmRole with composite: true manages it, list the created role in its composites.<br/>
         </td>
-        <td>true</td>
+        <td>false</td>
       </tr><tr>
         <td><b>name</b></td>
         <td>string</td>

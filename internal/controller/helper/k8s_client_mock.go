@@ -115,19 +115,3 @@ func (m *K8SClientMock) Status() client.StatusWriter {
 func (m *K8SClientMock) RESTMapper() meta.RESTMapper {
 	return m.restMapper
 }
-
-type K8SStatusMock struct {
-	mock.Mock
-}
-
-func (m *K8SStatusMock) Create(_ context.Context, obj client.Object, subResource client.Object, opts ...client.SubResourceCreateOption) error {
-	return m.Called(obj, subResource, opts).Error(0)
-}
-
-func (m *K8SStatusMock) Update(_ context.Context, obj client.Object, opts ...client.SubResourceUpdateOption) error {
-	return m.Called(obj, opts).Error(0)
-}
-
-func (m *K8SStatusMock) Patch(_ context.Context, obj client.Object, patch client.Patch, opts ...client.SubResourcePatchOption) error {
-	return m.Called(obj, patch, opts).Error(0)
-}

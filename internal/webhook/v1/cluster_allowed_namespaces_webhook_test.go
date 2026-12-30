@@ -103,6 +103,34 @@ var _ = Describe("Cluster kind namespace allowlist at admission", func() {
 		})
 	})
 
+	Context("update that moves a stored resource to a cluster object that does not list its namespace", func() {
+		It("rejects a KeycloakRealm", func() {
+			kc := createClusterKeycloak("ns2")
+
+			realm := newTenantRealm("ns1", testutils.UniqueName("realm"), kc.Name)
+			realm.Spec.KeycloakRef = common.KeycloakRef{Kind: keycloakApi.KeycloakKind, Name: "any"}
+			Expect(k8sClient.Create(ctx, realm)).Should(Succeed())
+			DeferCleanup(func() { Expect(client.IgnoreNotFound(k8sClient.Delete(ctx, realm))).Should(Succeed()) })
+
+			realm.Spec.KeycloakRef = common.KeycloakRef{Kind: keycloakAlpha.ClusterKeycloakKind, Name: kc.Name}
+			err := k8sClient.Update(ctx, realm)
+			Expect(err).Should(HaveOccurred())
+			Expect(err.Error()).Should(ContainSubstring(deniedText("ClusterKeycloak", kc.Name, "ns1")))
+		})
+
+		It("rejects a KeycloakClient", func() {
+			realm := createClusterRealm("ns2")
+
+			stored := newClient(testutils.UniqueName("client"), func(*keycloakApi.KeycloakClientSpec) {})
+			Expect(createClient(stored)).Should(Succeed())
+
+			stored.Spec.RealmRef = common.RealmRef{Kind: keycloakAlpha.ClusterKeycloakRealmKind, Name: realm.Name}
+			err := k8sClient.Update(ctx, stored)
+			Expect(err).Should(HaveOccurred())
+			Expect(err.Error()).Should(ContainSubstring(deniedText("ClusterKeycloakRealm", realm.Name, "ns1")))
+		})
+	})
+
 	Context("edit of a stored resource whose namespace is no longer listed", func() {
 		It("admits a metadata patch on a KeycloakRealmGroup", func() {
 			realm := createClusterRealm("ns1")

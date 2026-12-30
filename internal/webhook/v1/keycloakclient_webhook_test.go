@@ -222,6 +222,26 @@ var _ = Describe("KeycloakClient Webhook", func() {
 			Expect(updatedClient.Spec.OptionalClientScopes).Should(Equal(ptr.To([]string{})))
 		})
 
+		It("Should set defaults again on an Update that removes them", func() {
+			keycloakClient = newClient("test-client-default-on-update", func(s *keycloakApi.KeycloakClientSpec) {
+				s.WebUrl = testWebUrl
+			})
+
+			Expect(k8sClient.Create(ctx, keycloakClient)).Should(Succeed())
+
+			// A non-empty map keeps the CRD default of spec.attributes out of the result.
+			keycloakClient.Spec.Attributes = map[string]string{"other": "value"}
+			keycloakClient.Spec.WebOrigins = nil
+			Expect(k8sClient.Update(ctx, keycloakClient)).Should(Succeed())
+
+			updatedClient := &keycloakApi.KeycloakClient{}
+			Expect(k8sClient.Get(ctx, client.ObjectKeyFromObject(keycloakClient), updatedClient)).
+				Should(Succeed())
+
+			Expect(updatedClient.Spec.Attributes).Should(HaveKeyWithValue(ClientAttributeLogoutRedirectUris, ClientAttributeLogoutRedirectUrisDefValue))
+			Expect(updatedClient.Spec.WebOrigins).Should(Equal(ptr.To([]string{testWebUrl})))
+		})
+
 		It("Should migrate ClientRoles to ClientRolesV2", func() {
 			roles := []string{"role1", "role2", "role3"}
 			keycloakClient = &keycloakApi.KeycloakClient{

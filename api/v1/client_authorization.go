@@ -127,15 +127,15 @@ type ClientScopeDefinition struct {
 type TimePolicyData struct {
 	// NotBefore defines the time before which the policy MUST NOT be granted.
 	// Only granted if current date/time is after or equal to this value.
-	// +required
+	// +optional
 	// +kubebuilder:example="2024-03-03 00:00:00"
-	NotBefore string `json:"notBefore"`
+	NotBefore string `json:"notBefore,omitempty"`
 
 	// NotOnOrAfter defines the time after which the policy MUST NOT be granted.
 	// Only granted if current date/time is before or equal to this value.
-	// +required
+	// +optional
 	// +kubebuilder:example="2024-04-04 00:00:00"
-	NotOnOrAfter string `json:"notOnOrAfter"`
+	NotOnOrAfter string `json:"notOnOrAfter,omitempty"`
 
 	// Day defines the month which the policy MUST be granted.
 	// You can also provide a range by filling the dayMonthEnd field.
@@ -282,8 +282,8 @@ type Resource struct {
 	Name string `json:"name"`
 
 	// DisplayName for Identity Providers.
-	// +required
-	DisplayName string `json:"displayName"`
+	// +optional
+	DisplayName string `json:"displayName,omitempty"`
 
 	// Type of this resource. It can be used to group different resource instances with the same type.
 	// +optional

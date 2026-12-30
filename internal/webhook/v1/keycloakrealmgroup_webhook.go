@@ -4,11 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
-	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
@@ -26,7 +24,7 @@ func SetupKeycloakRealmGroupWebhookWithManager(mgr ctrl.Manager, k8sClient clien
 		return clusterref.ErrResolverRequired
 	}
 
-	return ctrl.NewWebhookManagedBy(mgr).For(&keycloakApi.KeycloakRealmGroup{}).
+	return ctrl.NewWebhookManagedBy(mgr, &keycloakApi.KeycloakRealmGroup{}).
 		WithValidator(NewKeycloakRealmGroupCustomValidator(k8sClient, refs)).
 		Complete()
 }
@@ -46,15 +44,9 @@ func NewKeycloakRealmGroupCustomValidator(k8sClient client.Client, refs *cluster
 	}
 }
 
-var _ webhook.CustomValidator = &KeycloakRealmGroupCustomValidator{}
+var _ admission.Validator[*keycloakApi.KeycloakRealmGroup] = &KeycloakRealmGroupCustomValidator{}
 
-// ValidateCreate implements webhook.CustomValidator so a webhook will be registered for the type KeycloakRealmGroup.
-func (v *KeycloakRealmGroupCustomValidator) ValidateCreate(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	group, ok := obj.(*keycloakApi.KeycloakRealmGroup)
-	if !ok {
-		return nil, fmt.Errorf("expected a KeycloakRealmGroup object but got %T", obj)
-	}
-
+func (v *KeycloakRealmGroupCustomValidator) ValidateCreate(ctx context.Context, group *keycloakApi.KeycloakRealmGroup) (admission.Warnings, error) {
 	keycloakrealmgrouplog.Info("Validation for KeycloakRealmGroup upon creation", "name", group.GetName())
 
 	// The namespace check runs before the uniqueness check.
@@ -65,20 +57,10 @@ func (v *KeycloakRealmGroupCustomValidator) ValidateCreate(ctx context.Context, 
 	return nil, v.validateGroupUniqueness(ctx, group)
 }
 
-// ValidateUpdate implements webhook.CustomValidator so a webhook will be registered for the type KeycloakRealmGroup.
+// ValidateUpdate implements admission.Validator.
 // Unlike name fields on other resources, spec.name and spec.parentGroup are mutable,
 // so an update can move the group into a colliding slot and must be re-validated.
-func (v *KeycloakRealmGroupCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	group, ok := newObj.(*keycloakApi.KeycloakRealmGroup)
-	if !ok {
-		return nil, fmt.Errorf("expected a KeycloakRealmGroup object but got %T", newObj)
-	}
-
-	oldGroup, ok := oldObj.(*keycloakApi.KeycloakRealmGroup)
-	if !ok {
-		return nil, fmt.Errorf("expected a KeycloakRealmGroup object but got %T", oldObj)
-	}
-
+func (v *KeycloakRealmGroupCustomValidator) ValidateUpdate(ctx context.Context, oldGroup, group *keycloakApi.KeycloakRealmGroup) (admission.Warnings, error) {
 	keycloakrealmgrouplog.Info("Validation for KeycloakRealmGroup upon update", "name", group.GetName())
 
 	// The namespace check runs only when spec.realmRef changes and the object is not being deleted.
@@ -98,8 +80,7 @@ func (v *KeycloakRealmGroupCustomValidator) ValidateUpdate(ctx context.Context, 
 	return nil, v.validateGroupUniqueness(ctx, group)
 }
 
-// ValidateDelete implements webhook.CustomValidator so a webhook will be registered for the type KeycloakRealmGroup.
-func (v *KeycloakRealmGroupCustomValidator) ValidateDelete(_ context.Context, _ runtime.Object) (admission.Warnings, error) {
+func (v *KeycloakRealmGroupCustomValidator) ValidateDelete(_ context.Context, _ *keycloakApi.KeycloakRealmGroup) (admission.Warnings, error) {
 	return nil, nil
 }
 

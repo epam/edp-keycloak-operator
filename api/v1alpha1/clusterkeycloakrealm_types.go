@@ -2,6 +2,7 @@ package v1alpha1
 
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/epam/edp-keycloak-operator/api/common"
 	v1 "github.com/epam/edp-keycloak-operator/api/v1"
@@ -303,5 +304,9 @@ func (in *ClusterKeycloakRealm) SetFailureCount(count int64) {
 }
 
 func init() {
-	SchemeBuilder.Register(&ClusterKeycloakRealm{}, &ClusterKeycloakRealmList{})
+	SchemeBuilder.Register(func(s *runtime.Scheme) error {
+		s.AddKnownTypes(GroupVersion, &ClusterKeycloakRealm{}, &ClusterKeycloakRealmList{})
+
+		return nil
+	})
 }

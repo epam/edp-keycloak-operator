@@ -4,10 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"k8s.io/apimachinery/pkg/runtime"
 	ctrl "sigs.k8s.io/controller-runtime"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
-	"sigs.k8s.io/controller-runtime/pkg/webhook"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	keycloakApi "github.com/epam/edp-keycloak-operator/api/v1"
@@ -25,7 +23,7 @@ func SetupKeycloakRealmWebhookWithManager(mgr ctrl.Manager, k8sClient client.Cli
 		return clusterref.ErrResolverRequired
 	}
 
-	return ctrl.NewWebhookManagedBy(mgr).For(&keycloakApi.KeycloakRealm{}).
+	return ctrl.NewWebhookManagedBy(mgr, &keycloakApi.KeycloakRealm{}).
 		WithValidator(NewKeycloakRealmCustomValidator(k8sClient, refs)).
 		Complete()
 }
@@ -83,15 +81,9 @@ func realmWarnings(realm *keycloakApi.KeycloakRealm) admission.Warnings {
 	return append(duplicateInternationalizationWarning(realm), deprecatedUsersWarning(realm)...)
 }
 
-var _ webhook.CustomValidator = &KeycloakRealmCustomValidator{}
+var _ admission.Validator[*keycloakApi.KeycloakRealm] = &KeycloakRealmCustomValidator{}
 
-// ValidateCreate implements webhook.CustomValidator so a webhook will be registered for the type KeycloakRealm.
-func (v *KeycloakRealmCustomValidator) ValidateCreate(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
-	keycloakrealm, ok := obj.(*keycloakApi.KeycloakRealm)
-	if !ok {
-		return nil, fmt.Errorf("expected a KeycloakRealm object but got %T", obj)
-	}
-
+func (v *KeycloakRealmCustomValidator) ValidateCreate(ctx context.Context, keycloakrealm *keycloakApi.KeycloakRealm) (admission.Warnings, error) {
 	keycloakrealmlog.Info("Validation for KeycloakRealm upon creation", "name", keycloakrealm.GetName())
 
 	// The namespace check runs before the uniqueness check.
@@ -158,19 +150,9 @@ func sameKeycloakInstance(a, b *keycloakApi.KeycloakRealm) bool {
 	return true
 }
 
-// ValidateUpdate implements webhook.CustomValidator so a webhook will be registered for the type KeycloakRealm.
+// ValidateUpdate implements admission.Validator.
 // The namespace check runs only when spec.keycloakRef changes and the object is not being deleted.
-func (v *KeycloakRealmCustomValidator) ValidateUpdate(ctx context.Context, oldObj, newObj runtime.Object) (admission.Warnings, error) {
-	keycloakrealm, ok := newObj.(*keycloakApi.KeycloakRealm)
-	if !ok {
-		return nil, fmt.Errorf("expected a KeycloakRealm object but got %T", newObj)
-	}
-
-	oldRealm, ok := oldObj.(*keycloakApi.KeycloakRealm)
-	if !ok {
-		return nil, fmt.Errorf("expected a KeycloakRealm object but got %T", oldObj)
-	}
-
+func (v *KeycloakRealmCustomValidator) ValidateUpdate(ctx context.Context, oldRealm, keycloakrealm *keycloakApi.KeycloakRealm) (admission.Warnings, error) {
 	if keycloakrealm.DeletionTimestamp.IsZero() && keycloakRefChanged(oldRealm.Spec.KeycloakRef, keycloakrealm.Spec.KeycloakRef) {
 		if err := checkClusterKeycloakRef(ctx, v.refs, keycloakrealm.Spec.KeycloakRef, keycloakrealm.Namespace); err != nil {
 			return nil, err
@@ -180,7 +162,6 @@ func (v *KeycloakRealmCustomValidator) ValidateUpdate(ctx context.Context, oldOb
 	return realmWarnings(keycloakrealm), nil
 }
 
-// ValidateDelete implements webhook.CustomValidator so a webhook will be registered for the type KeycloakRealm.
-func (v *KeycloakRealmCustomValidator) ValidateDelete(ctx context.Context, obj runtime.Object) (admission.Warnings, error) {
+func (v *KeycloakRealmCustomValidator) ValidateDelete(_ context.Context, _ *keycloakApi.KeycloakRealm) (admission.Warnings, error) {
 	return nil, nil
 }

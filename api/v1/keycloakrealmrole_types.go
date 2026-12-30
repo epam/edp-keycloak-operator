@@ -2,6 +2,7 @@ package v1
 
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 
 	"github.com/epam/edp-keycloak-operator/api/common"
 )
@@ -107,5 +108,9 @@ type KeycloakRealmRoleList struct {
 }
 
 func init() {
-	SchemeBuilder.Register(&KeycloakRealmRole{}, &KeycloakRealmRoleList{})
+	SchemeBuilder.Register(func(s *runtime.Scheme) error {
+		s.AddKnownTypes(GroupVersion, &KeycloakRealmRole{}, &KeycloakRealmRoleList{})
+
+		return nil
+	})
 }
