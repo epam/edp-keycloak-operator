@@ -390,6 +390,12 @@ type BruteForceDetection struct {
 	// +nullable
 	// +optional
 	MaxTemporaryLockouts *int `json:"maxTemporaryLockouts,omitempty"`
+
+	// MaxSecondaryAuthFailures is the number of secondary authentication (OTP) failures allowed before the account is locked out permanently.
+	// It applies to every brute force mode, including temporary lockout. A value of 0 disables this lockout.
+	// +nullable
+	// +optional
+	MaxSecondaryAuthFailures *int `json:"maxSecondaryAuthFailures,omitempty"`
 }
 
 // RealmSSOLoginSettings defines the SSO login settings for the realm.

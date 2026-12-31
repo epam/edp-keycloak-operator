@@ -574,6 +574,7 @@ var _ = Describe("KeycloakRealm controller", Ordered, func() {
 					MaxDeltaTimeSeconds:          ptr.To(43200),
 					FailureFactor:                ptr.To(30),
 					MaxTemporaryLockouts:         ptr.To(1),
+					MaxSecondaryAuthFailures:     ptr.To(5),
 				},
 			},
 		}
@@ -609,6 +610,7 @@ var _ = Describe("KeycloakRealm controller", Ordered, func() {
 			g.Expect(realm.MaxDeltaTimeSeconds).Should(Equal(ptr.To(int32(43200))))
 			g.Expect(realm.FailureFactor).Should(Equal(ptr.To(int32(30))))
 			g.Expect(realm.MaxTemporaryLockouts).Should(Equal(ptr.To(int32(1))))
+			g.Expect(realm.MaxSecondaryAuthFailures).Should(Equal(ptr.To(int32(5))))
 		}, time.Second*10, time.Second).Should(Succeed())
 
 		By("Updating only FailureFactor and leaving other brute force fields unset")
@@ -638,6 +640,7 @@ var _ = Describe("KeycloakRealm controller", Ordered, func() {
 			g.Expect(realm.QuickLoginCheckMilliSeconds).Should(Equal(ptr.To(int64(1000))))
 			g.Expect(realm.MaxDeltaTimeSeconds).Should(Equal(ptr.To(int32(43200))))
 			g.Expect(realm.MaxTemporaryLockouts).Should(Equal(ptr.To(int32(1))))
+			g.Expect(realm.MaxSecondaryAuthFailures).Should(Equal(ptr.To(int32(5))))
 		}, time.Second*10, time.Second).Should(Succeed())
 
 		By("Deleting KeycloakRealm with BruteForceDetection settings")

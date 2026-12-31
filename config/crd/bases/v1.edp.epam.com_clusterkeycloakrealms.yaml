@@ -196,6 +196,12 @@ spec:
                       a user is locked out for.
                     nullable: true
                     type: integer
+                  maxSecondaryAuthFailures:
+                    description: |-
+                      MaxSecondaryAuthFailures is the number of secondary authentication (OTP) failures allowed before the account is locked out permanently.
+                      It applies to every brute force mode, including temporary lockout. A value of 0 disables this lockout.
+                    nullable: true
+                    type: integer
                   maxTemporaryLockouts:
                     description: |-
                       MaxTemporaryLockouts is the number of temporary lockouts allowed before the account is locked out permanently.

@@ -54,3 +54,4 @@ spec:
     maxDeltaTimeSeconds: 43200
     failureFactor: 30
     maxTemporaryLockouts: 1
+    maxSecondaryAuthFailures: 5

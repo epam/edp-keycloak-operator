@@ -212,6 +212,7 @@ func TestRealmSettings_ServeRequest_WithBruteForceDetection(t *testing.T) {
 				MaxDeltaTimeSeconds:          ptr.To(43200),
 				FailureFactor:                ptr.To(30),
 				MaxTemporaryLockouts:         ptr.To(1),
+				MaxSecondaryAuthFailures:     ptr.To(5),
 			},
 		},
 	}
@@ -229,7 +230,8 @@ func TestRealmSettings_ServeRequest_WithBruteForceDetection(t *testing.T) {
 			assert.Equal(t, ptr.To(int64(1000)), rep.QuickLoginCheckMilliSeconds) &&
 			assert.Equal(t, ptr.To(int32(43200)), rep.MaxDeltaTimeSeconds) &&
 			assert.Equal(t, ptr.To(int32(30)), rep.FailureFactor) &&
-			assert.Equal(t, ptr.To(int32(1)), rep.MaxTemporaryLockouts)
+			assert.Equal(t, ptr.To(int32(1)), rep.MaxTemporaryLockouts) &&
+			assert.Equal(t, ptr.To(int32(5)), rep.MaxSecondaryAuthFailures)
 	})).Return(nil, nil)
 
 	rs := RealmSettings{}

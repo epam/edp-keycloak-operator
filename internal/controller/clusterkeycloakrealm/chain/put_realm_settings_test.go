@@ -245,6 +245,7 @@ func TestPutRealmSettings_ServeRequest_WithBruteForceDetection(t *testing.T) {
 				MaxDeltaTimeSeconds:          ptr.To(21600),
 				FailureFactor:                ptr.To(10),
 				MaxTemporaryLockouts:         ptr.To(2),
+				MaxSecondaryAuthFailures:     ptr.To(5),
 			},
 		},
 	}
@@ -262,7 +263,8 @@ func TestPutRealmSettings_ServeRequest_WithBruteForceDetection(t *testing.T) {
 			assert.Equal(t, ptr.To(int64(500)), rep.QuickLoginCheckMilliSeconds) &&
 			assert.Equal(t, ptr.To(int32(21600)), rep.MaxDeltaTimeSeconds) &&
 			assert.Equal(t, ptr.To(int32(10)), rep.FailureFactor) &&
-			assert.Equal(t, ptr.To(int32(2)), rep.MaxTemporaryLockouts)
+			assert.Equal(t, ptr.To(int32(2)), rep.MaxTemporaryLockouts) &&
+			assert.Equal(t, ptr.To(int32(5)), rep.MaxSecondaryAuthFailures)
 	})).Return(nil, nil)
 
 	handler := NewPutRealmSettings()

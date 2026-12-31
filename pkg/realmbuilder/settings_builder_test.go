@@ -328,6 +328,7 @@ func TestBuildRealmRepresentationFromV1(t *testing.T) {
 						MaxDeltaTimeSeconds:          ptr.To(43200),
 						FailureFactor:                ptr.To(30),
 						MaxTemporaryLockouts:         ptr.To(1),
+						MaxSecondaryAuthFailures:     ptr.To(5),
 					},
 				},
 			},
@@ -343,6 +344,7 @@ func TestBuildRealmRepresentationFromV1(t *testing.T) {
 				assert.Equal(t, ptr.To(int32(43200)), got.MaxDeltaTimeSeconds)
 				assert.Equal(t, ptr.To(int32(30)), got.FailureFactor)
 				assert.Equal(t, ptr.To(int32(1)), got.MaxTemporaryLockouts)
+				assert.Equal(t, ptr.To(int32(5)), got.MaxSecondaryAuthFailures)
 			},
 		},
 		{
@@ -360,6 +362,7 @@ func TestBuildRealmRepresentationFromV1(t *testing.T) {
 				assert.Nil(t, got.BruteForceProtected)
 				assert.Nil(t, got.BruteForceStrategy)
 				assert.Nil(t, got.MaxTemporaryLockouts)
+				assert.Nil(t, got.MaxSecondaryAuthFailures)
 				assert.Nil(t, got.PermanentLockout)
 				assert.Nil(t, got.MaxFailureWaitSeconds)
 			},
@@ -559,9 +562,10 @@ func TestBuildRealmRepresentationFromV1Alpha1(t *testing.T) {
 			realm: &v1alpha1.ClusterKeycloakRealm{
 				Spec: v1alpha1.ClusterKeycloakRealmSpec{
 					BruteForceDetection: &common.BruteForceDetection{
-						BruteForceProtected:  ptr.To(true),
-						FailureFactor:        ptr.To(10),
-						MaxTemporaryLockouts: ptr.To(2),
+						BruteForceProtected:      ptr.To(true),
+						FailureFactor:            ptr.To(10),
+						MaxTemporaryLockouts:     ptr.To(2),
+						MaxSecondaryAuthFailures: ptr.To(5),
 					},
 				},
 			},
@@ -570,6 +574,7 @@ func TestBuildRealmRepresentationFromV1Alpha1(t *testing.T) {
 				assert.Equal(t, ptr.To(true), got.BruteForceProtected)
 				assert.Equal(t, ptr.To(int32(10)), got.FailureFactor)
 				assert.Equal(t, ptr.To(int32(2)), got.MaxTemporaryLockouts)
+				assert.Equal(t, ptr.To(int32(5)), got.MaxSecondaryAuthFailures)
 			},
 		},
 	}
@@ -703,11 +708,12 @@ func TestMergeRealmRepresentation(t *testing.T) {
 
 	t.Run("brute force settings merged correctly", func(t *testing.T) {
 		base := keycloakapi.RealmRepresentation{
-			BruteForceProtected:   ptr.To(true),
-			BruteForceStrategy:    ptr.To(keycloakapi.BruteForceStrategyMultiple),
-			FailureFactor:         ptr.To(int32(30)),
-			MaxFailureWaitSeconds: ptr.To(int32(900)),
-			MaxTemporaryLockouts:  ptr.To(int32(1)),
+			BruteForceProtected:      ptr.To(true),
+			BruteForceStrategy:       ptr.To(keycloakapi.BruteForceStrategyMultiple),
+			FailureFactor:            ptr.To(int32(30)),
+			MaxFailureWaitSeconds:    ptr.To(int32(900)),
+			MaxTemporaryLockouts:     ptr.To(int32(1)),
+			MaxSecondaryAuthFailures: ptr.To(int32(5)),
 		}
 		overlay := keycloakapi.RealmRepresentation{
 			// Only FailureFactor is explicitly overridden; every other field is left nil.
@@ -723,6 +729,7 @@ func TestMergeRealmRepresentation(t *testing.T) {
 		assert.Equal(t, ptr.To(keycloakapi.BruteForceStrategyMultiple), base.BruteForceStrategy)
 		assert.Equal(t, ptr.To(int32(900)), base.MaxFailureWaitSeconds)
 		assert.Equal(t, ptr.To(int32(1)), base.MaxTemporaryLockouts)
+		assert.Equal(t, ptr.To(int32(5)), base.MaxSecondaryAuthFailures)
 	})
 
 	t.Run("supportedLocales with duplicates equal to base as a set keep base", func(t *testing.T) {
